@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>ঢাকা ওয়ার্ল্ড — Dhaka World</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#87bfe8;
+    font-family:"Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif; }
+  #scene { position:fixed; inset:0; touch-action:none; }
+  #scene canvas { display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; align-items:center;
+    justify-content:space-between; padding:calc(6px + env(safe-area-inset-top)) 12px 6px;
+    background:linear-gradient(rgba(10,25,40,.55), rgba(10,25,40,0)); color:#fff; pointer-events:none; }
+  #hud .title { font-size:19px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+  #hud .right { display:flex; align-items:center; gap:8px; pointer-events:auto; }
+  #onlineCount { background:rgba(0,0,0,.45); padding:4px 10px; border-radius:20px; font-size:13px; }
+  #helpBtn { width:34px; height:34px; border-radius:50%; border:none; background:rgba(0,0,0,.45);
+    color:#fff; font-size:17px; font-weight:700; cursor:pointer; }
+
+  /* ---------- Chat ---------- */
+  #chatPanel { position:fixed; left:8px; bottom:196px; z-index:6; width:min(64vw,320px);
+    pointer-events:none; display:flex; flex-direction:column; gap:3px; }
+  #chatPanel .msg { background:rgba(8,20,32,.55); color:#fff; font-size:13.5px; line-height:1.35;
+    padding:4px 8px; border-radius:8px; word-break:break-word; transition:opacity 1.2s; }
+  #chatPanel .msg .nm { font-weight:700; }
+  #chatPanel .msg.old { opacity:.45; }
+  #chatBar { position:fixed; left:0; right:0; bottom:0; z-index:7; display:flex; gap:8px;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:rgba(8,20,32,.6); }
+  #chatInput { flex:1; border:none; border-radius:22px; padding:10px 14px; font-size:15px;
+    font-family:inherit; outline:none; background:#fff; color:#123; min-width:0; }
+  #chatSend { border:none; border-radius:22px; padding:10px 18px; font-size:15px; font-weight:700;
+    font-family:inherit; background:#ffb703; color:#402e00; cursor:pointer; }
+  #chatSend:active { transform:scale(.96); }
+
+  /* ---------- Touch controls ---------- */
+  #joystick { position:fixed; left:14px; bottom:70px; z-index:6; width:116px; height:116px;
+    border-radius:50%; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.35);
+    touch-action:none; }
+  #joyKnob { position:absolute; left:50%; top:50%; width:52px; height:52px; border-radius:50%;
+    background:rgba(255,255,255,.75); transform:translate(-50%,-50%); box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  #jumpBtn { position:fixed; right:16px; bottom:78px; z-index:6; width:66px; height:66px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.35); background:rgba(255,176,3,.85); color:#402e00;
+    font-size:15px; font-weight:700; font-family:inherit; touch-action:none; cursor:pointer; }
+  #jumpBtn:active { transform:scale(.93); }
+  body:not(.playing) #joystick, body:not(.playing) #jumpBtn, body:not(.playing) #chatBar { display:none; }
+
+  /* ---------- Overlays ---------- */
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(6,18,30,.55); backdrop-filter:blur(3px); padding:16px; }
+  .overlay.hidden { display:none; }
+  .card { background:#fffdf7; border-radius:18px; padding:26px 22px; width:min(92vw,380px);
+    text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.4); color:#17301d; }
+  .card h1 { font-size:30px; margin-bottom:4px; }
+  .card .sub { color:#5a6b5e; font-size:14.5px; margin-bottom:18px; line-height:1.45; }
+  .card label { display:block; text-align:left; font-size:14px; font-weight:600; margin-bottom:6px; }
+  #nameInput { width:100%; padding:12px 14px; font-size:17px; font-family:inherit; border:2px solid #cfe0cf;
+    border-radius:12px; outline:none; margin-bottom:14px; }
+  #nameInput:focus { border-color:#2a9d5c; }
+  .bigbtn { width:100%; border:none; border-radius:12px; padding:13px; font-size:18px; font-weight:700;
+    font-family:inherit; background:#2a9d5c; color:#fff; cursor:pointer; }
+  .bigbtn:active { transform:scale(.98); }
+  .bigbtn:disabled { opacity:.6; }
+  #connStatus { margin-top:12px; font-size:14px; color:#5a6b5e; min-height:20px; }
+  #connError { margin-top:10px; font-size:14.5px; color:#c0392b; display:none; line-height:1.45; }
+  #retryBtn { margin-top:10px; display:none; background:#c0392b; }
+  .card .helptext { text-align:left; font-size:15px; line-height:1.65; }
+  .spinner { display:inline-block; width:16px; height:16px; border:3px solid #bcd8c4; border-top-color:#2a9d5c;
+    border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-3px; margin-right:6px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="title">🏙️ ঢাকা ওয়ার্ল্ড</div>
+  <div class="right">
+    <div id="onlineCount">অনলাইনে: – জন</div>
+    <button id="helpBtn" title="সাহায্য">?</button>
+  </div>
+</div>
+
+<!-- Chat -->
+<div id="chatPanel"></div>
+<div id="chatBar">
+  <input id="chatInput" type="text" maxlength="200" placeholder="কিছু লিখো..." autocomplete="off">
+  <button id="chatSend">পাঠাও</button>
+</div>
+
+<!-- Touch controls -->
+<div id="joystick"><div id="joyKnob"></div></div>
+<button id="jumpBtn">লাফ</button>
+
+<!-- Start / name overlay -->
+<div id="startOverlay" class="overlay">
+  <div class="card">
+    <h1>🏙️ ঢাকা ওয়ার্ল্ড</h1>
+    <p class="sub">ঢাকার পাড়ায় ঘুরে বেড়াও, সবার সাথে আড্ডা দাও!<br>কোনো সাইনআপ নেই — নাম দিলেই খেলা শুরু।</p>
+    <label for="nameInput">তোমার নাম</label>
+    <input id="nameInput" type="text" maxlength="20" autocomplete="off">
+    <button id="startBtn" class="bigbtn">খেলা শুরু</button>
+    <div id="connStatus"><span class="spinner"></span>সার্ভারে যুক্ত হচ্ছে...</div>
+    <div id="connError"></div>
+    <button id="retryBtn" class="bigbtn">আবার চেষ্টা করো</button>
+  </div>
+</div>
+
+<!-- Help overlay -->
+<div id="helpOverlay" class="overlay hidden">
+  <div class="card">
+    <h1 style="font-size:23px;">কীভাবে খেলবে</h1>
+    <div class="helptext">
+      📱 <b>মোবাইল:</b> বাম পাশের জয়স্টিক দিয়ে হাঁটো, ডান পাশে আঙুল টেনে চারদিকে তাকাও, "লাফ" বাটনে লাফ দাও।<br>
+      💻 <b>কম্পিউটার:</b> W A S D বা অ্যারো কি দিয়ে হাঁটো, মাউস টেনে ক্যামেরা ঘোরাও, Space চাপে লাফ।<br>
+      💬 নিচের বাক্সে লিখে সবার সাথে আড্ডা দাও — তোমার কথা মাথার ওপরেও ভাসবে!
+    </div>
+    <button id="helpClose" class="bigbtn" style="margin-top:16px;">বুঝেছি</button>
+  </div>
+</div>
+
+<!-- Supabase JS v2 (global `supabase`) -->
+<script src="./vendor/supabase.js"></script>
+<!-- Three.js is vendored locally -->
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ================================================================
+   ঢাকা ওয়ার্ল্ড (Dhaka World) v1
+   - Three.js (vendored) for the 3D world
+   - Supabase Realtime (MeetBook project) for multiplayer + chat
+   - Channel: 'dhaka-world-main' — Presence = roster,
+     Broadcast 'pos' = positions, Broadcast 'chat' = chat messages
+   - No database, no auth: guests only.
+   ================================================================ */
+
+const SUPABASE_URL = 'https://ouyuijpxhhvtnxnvavza.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-hldx2wyXfAjxFLAZf4sHA_uu72VfTn';
+const CHANNEL_NAME = 'dhaka-world-main';
+
+const WORLD_HALF = 118;              // playable bounds (world is 240x240)
+const PLAYER_SPEED = 7.5;            // m/s
+const PLAYER_RADIUS = 0.55;
+const POS_SEND_MS = 125;             // ~8 Hz position broadcast
+const STALE_MS = 6000;               // drop remote avatars not seen for 6s
+const PALETTE = ['#e74c3c','#2980d9','#27ae60','#f39c12','#8e44ad','#16a085','#d35400','#c2185b','#00897b','#5d4037'];
+
+/* ---------------- small helpers ---------------- */
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+// Angle lerp along the shortest path
+function lerpAngle(a, b, t) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * t;
+}
+
+/* ================================================================
+   THREE — renderer / scene / camera
+   ================================================================ */
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // cheap-phone friendly
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87bfe8);                    // sky blue
+scene.fog = new THREE.Fog(0x87bfe8, 55, 165);                    // limits view distance
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 400);
+
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x8a7a5a, 0.95); // warm daylight, no shadows
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
+sun.position.set(40, 70, 25);
+scene.add(sun);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ================================================================
+   Canvas-texture helpers
+   ================================================================ */
+function canvasTexture(w, h, draw, repeatX = 1, repeatY = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.anisotropy = 2;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// Asphalt with a dashed centre line (drawn vertically; repeat along length)
+const roadTex = canvasTexture(128, 128, (g, w, h) => {
+  g.fillStyle = '#34383c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < 300; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+  g.fillStyle = '#e8e4c8'; g.fillRect(w / 2 - 3, 8, 6, 52); // one dash per tile
+}, 1, 20);
+
+// Building facade: base colour + window grid (some windows lit)
+function buildingTexture(base) {
+  return canvasTexture(128, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 0, w, 10);
+    const cols = 4, rows = 8, cw = w / cols, ch = h / rows;
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) {
+      const lit = Math.random() < 0.28;
+      g.fillStyle = lit ? '#ffe9a3' : 'rgba(20,40,60,0.75)';
+      g.fillRect(x * cw + 6, y * ch + 7, cw - 12, ch - 13);
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.fillRect(x * cw + 6, y * ch + 7, cw - 12, 3);
+    }
+  });
+}
+// Shop signboard with Bangla text
+function signTexture(text, bg) {
+  return canvasTexture(512, 128, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 58px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+    g.fillText(text, w / 2, h / 2 + 2);
+  });
+}
+
+/* ================================================================
+   WORLD — ground, roads, blocks, buildings, park, props
+   ================================================================ */
+const colliders = []; // {minX,maxX,minZ,maxZ} building footprints for push-out
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(260, 260),
+  new THREE.MeshLambertMaterial({ color: 0x77a95c }) // grass-ish base
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+const ROAD_LINES = [-84, -28, 28, 84];
+const ROAD_W = 13;
+
+// Roads (two orientations share geometry/material style)
+{
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
+  const geoZ = new THREE.PlaneGeometry(ROAD_W, 244); geoZ.rotateX(-Math.PI / 2);
+  const geoX = geoZ.clone(); geoX.rotateY(Math.PI / 2);
+  for (const c of ROAD_LINES) {
+    const rz = new THREE.Mesh(geoZ, roadMat); rz.position.set(c, 0.02, 0); scene.add(rz);
+    const rx = new THREE.Mesh(geoX, roadMat); rx.position.set(0, 0.021, c); scene.add(rx);
+  }
+}
+
+// Block strips between roads (also the outer strips)
+const STRIPS = [[-120, -90.5], [-77.5, -34.5], [-21.5, 21.5], [34.5, 77.5], [90.5, 120]];
+const padMat = new THREE.MeshLambertMaterial({ color: 0x9aa0a3 });
+const roofMat = new THREE.MeshLambertMaterial({ color: 0x6b6259 });
+const FACADE_COLORS = ['#d9a05b', '#b7c9d6', '#e0b7a4', '#a8c3a0', '#d6c26e', '#c48fb1', '#9fb6c9', '#e5e0d5'];
+const facadeMats = FACADE_COLORS.map(col =>
+  new THREE.MeshLambertMaterial({ map: buildingTexture(col) }));
+
+const SHOP_SIGNS = [
+  ['চায়ের দোকান', '#b33939'], ['ফুচকা মামা', '#1e7a46'], ['রিকশা গ্যারেজ', '#205a9e'],
+  ['বইঘর', '#6d3ba3'], ['মিষ্টি ঘর', '#c2185b'], ['কফি হাউস', '#5d4037']
+];
+let shopIdx = 0, buildingCount = 0;
+
+function addBuilding(cx, cz, w, d, h) {
+  const wall = pick(facadeMats).clone();
+  wall.map = wall.map.clone();
+  wall.map.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
+  wall.map.needsUpdate = true;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+    [wall, wall, roofMat, roofMat, wall, wall]);
+  mesh.position.set(cx, h / 2 + 0.3, cz);
+  scene.add(mesh);
+  colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+  buildingCount++;
+  return mesh;
+}
+
+// A few buildings get a shop front (signboard + awning) facing the nearest road
+function addShopFront(b, w, h, d, blockCx, blockCz) {
+  if (shopIdx >= SHOP_SIGNS.length || h > 16) return;
+  const [text, bg] = SHOP_SIGNS[shopIdx++];
+  // face toward the block centre's nearest edge = toward world centre line of the block
+  const dirZ = blockCz >= 0 ? -1 : 1; // face the road on the inner side, roughly
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(Math.min(w * 0.9, 9), 1.7),
+    new THREE.MeshBasicMaterial({ map: signTexture(text, bg) }));
+  sign.position.set(b.position.x, 3.4, b.position.z + dirZ * (d / 2 + 0.06));
+  if (dirZ < 0) sign.rotation.y = Math.PI;
+  scene.add(sign);
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.95, 10), 0.12, 1.8),
+    new THREE.MeshLambertMaterial({ color: bg }));
+  awning.position.set(b.position.x, 2.6, b.position.z + dirZ * (d / 2 + 0.9));
+  awning.rotation.x = dirZ * 0.25;
+  scene.add(awning);
+}
+
+// Build every block except the centre one (park)
+for (let i = 0; i < STRIPS.length; i++) for (let j = 0; j < STRIPS.length; j++) {
+  if (i === 2 && j === 2) continue; // centre = park/plaza
+  const [x0, x1] = STRIPS[i], [z0, z1] = STRIPS[j];
+  const bw = x1 - x0, bd = z1 - z0, bcx = (x0 + x1) / 2, bcz = (z0 + z1) / 2;
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.3, bd), padMat);
+  pad.position.set(bcx, 0.15, bcz);
+  scene.add(pad);
+
+  // Sub-grid of building plots inside the block
+  const cols = bw >= 40 ? 2 : 1, rows = bd >= 40 ? 2 : 1;
+  for (let a = 0; a < cols; a++) for (let bIdx = 0; bIdx < rows; bIdx++) {
+    if (buildingCount >= 38 || Math.random() < 0.22) continue; // some plots stay open
+    const cellW = bw / cols, cellD = bd / rows;
+    const cx = x0 + cellW * (a + 0.5) + rand(-1.5, 1.5);
+    const cz = z0 + cellD * (bIdx + 0.5) + rand(-1.5, 1.5);
+    const w = rand(9, Math.min(15, cellW - 5)), d = rand(9, Math.min(15, cellD - 5));
+    const h = rand(8, 30);
+    const b = addBuilding(cx, cz, w, d, h);
+    if (Math.random() < 0.35) addShopFront(b, w, h, d, bcx, bcz);
+  }
+}
+
+/* ---- Park / central plaza (spawn area) ---- */
+{
+  const [x0, x1] = STRIPS[2], [z0, z1] = STRIPS[2];
+  const parkPad = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, z1 - z0),
+    new THREE.MeshLambertMaterial({ color: 0x69a84f }));
+  parkPad.position.set(0, 0.15, 0);
+  scene.add(parkPad);
+
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(6.5, 28),
+    new THREE.MeshLambertMaterial({ color: 0xbfb49e }));
+  plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, 0.32, 0);
+  scene.add(plaza);
+
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(5, 24),
+    new THREE.MeshLambertMaterial({ color: 0x3d9bd6 }));
+  pond.rotation.x = -Math.PI / 2; pond.position.set(10.5, 0.33, 10.5);
+  scene.add(pond);
+
+  const benchMat = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
+  for (const [bx, bz, ry] of [[-7, -3, Math.PI / 2], [7, 3, -Math.PI / 2], [-3, 7, 0], [3, -7, Math.PI]]) {
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.7), benchMat);
+    bench.position.set(bx, 0.55, bz); bench.rotation.y = ry;
+    scene.add(bench);
+  }
+}
+
+/* ---- Trees & lamp posts (shared geometry/material) ---- */
+const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.7, 6);
+const trunkMat = new THREE.MeshLambertMaterial({ color: 0x7a4a21 });
+const leafGeo = new THREE.IcosahedronGeometry(1.5, 0);
+const leafMats = [0x3e8e41, 0x4caf50, 0x2e7d32].map(c => new THREE.MeshLambertMaterial({ color: c }));
+function addTree(x, z, s = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 0.85; g.add(trunk);
+  const leaf = new THREE.Mesh(leafGeo, pick(leafMats)); leaf.position.y = 2.6; leaf.scale.setScalar(rand(0.85, 1.2)); g.add(leaf);
+  const leaf2 = new THREE.Mesh(leafGeo, pick(leafMats)); leaf2.position.set(0.7, 2.0, 0.3); leaf2.scale.setScalar(0.65); g.add(leaf2);
+  g.position.set(x, 0.3, z); g.scale.setScalar(s);
+  scene.add(g);
+}
+// Trees along block corners + inside the park
+for (const [sx] of STRIPS) for (const [sz] of STRIPS) {
+  addTree(sx + rand(1, 3), sz + rand(1, 3));
+  if (Math.random() < 0.7) addTree(sx + rand(20, 26), sz + rand(1, 3));
+}
+for (const [tx, tz] of [[-16, -16], [16, -14], [-15, 15], [-18, 4], [4, -18]]) addTree(tx, tz, 1.15);
+
+const lampPoleGeo = new THREE.CylinderGeometry(0.07, 0.09, 4.6, 6);
+const lampPoleMat = new THREE.MeshLambertMaterial({ color: 0x37474f });
+const lampHeadGeo = new THREE.SphereGeometry(0.28, 8, 8);
+const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+for (const c of ROAD_LINES) for (let p = -100; p <= 100; p += 40) {
+  for (const off of [-7.6, 7.6]) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(lampPoleGeo, lampPoleMat); pole.position.y = 2.3; g.add(pole);
+    const head = new THREE.Mesh(lampHeadGeo, lampHeadMat); head.position.y = 4.7; g.add(head);
+    g.position.set(c + off, 0, p + (off > 0 ? 20 : 0));
+    scene.add(g);
+  }
+}
+
+/* ---- Decorative rickshaws (simple box/cylinder builds) ---- */
+function makeRickshaw(bodyColor) {
+  const g = new THREE.Group();
+  const body = new THREE.MeshLambertMaterial({ color: bodyColor });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x263238 });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.62), body);
+  seat.position.set(0, 0.78, -0.15); g.add(seat);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.12), body);
+  back.position.set(0, 1.05, -0.48); g.add(back);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 1.0),
+    new THREE.MeshLambertMaterial({ color: 0xf5f0dc }));
+  canopy.position.set(0, 1.62, -0.2); canopy.rotation.x = 0.12; g.add(canopy);
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.07, 14); wheelGeo.rotateZ(Math.PI / 2);
+  for (const wx of [-0.58, 0.58]) {
+    const wheel = new THREE.Mesh(wheelGeo, dark); wheel.position.set(wx, 0.42, -0.15); g.add(wheel);
+  }
+  const frontGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.06, 14); frontGeo.rotateZ(Math.PI / 2);
+  const front = new THREE.Mesh(frontGeo, dark); front.position.set(0, 0.34, 0.78); g.add(front);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6), dark);
+  bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.02, 0.62); g.add(bar);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), dark);
+  saddle.position.set(0, 0.95, 0.28); g.add(saddle);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.0), body);
+  frame.position.set(0, 0.55, 0.3); frame.rotation.x = 0.25; g.add(frame);
+  return g;
+}
+for (const [rx, rz, ry, col] of [
+  [8.5, -4.5, 0.7, 0xd32f2f], [-9, 6, -0.5, 0x2e7d32], [33, -24, 1.4, 0xf9a825],
+  [-24.5, 33, 2.4, 0x6a1b9a], [60, 31, -1.1, 0x00838f]
+]) {
+  const r = makeRickshaw(col); r.position.set(rx, 0.3, rz); r.rotation.y = ry; scene.add(r);
+}
+/* ================================================================
+   AVATARS — low-poly character + name sprite + speech bubble
+   ================================================================ */
+const skinMat = new THREE.MeshLambertMaterial({ color: 0xf2c79b });
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1c2733 });
+const bodyGeo = new THREE.CapsuleGeometry(0.34, 0.62, 4, 10);
+const headGeo = new THREE.SphereGeometry(0.27, 14, 12);
+const eyeGeo = new THREE.SphereGeometry(0.035, 6, 6);
+const shadowGeo = new THREE.CircleGeometry(0.5, 16);
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
+
+function makeNameSprite(name, colorCss) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = '700 30px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.65)';
+  g.strokeText(name, 128, 32);
+  g.fillStyle = colorCss || '#ffffff';
+  g.fillText(name, 128, 32);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(2.3, 0.58, 1); sp.position.y = 2.15; sp.renderOrder = 20;
+  return sp;
+}
+
+function makeBubbleSprite() {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 110;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(2.9, 1.0, 1); sp.position.y = 3.0; sp.renderOrder = 21;
+  sp.visible = false;
+  sp.userData = { canvas: c, tex, hideAt: 0 };
+  return sp;
+}
+function showBubble(sp, text) {
+  const { canvas, tex } = sp.userData;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  // rounded bubble
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.beginPath(); g.roundRect(4, 4, canvas.width - 8, 78, 16); g.fill();
+  g.beginPath(); g.moveTo(140, 82); g.lineTo(180, 82); g.lineTo(160, 104); g.closePath(); g.fill();
+  // text: wrap into up to 2 lines
+  g.fillStyle = '#14232e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '600 25px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+  const words = text.split(' '); const lines = [''];
+  for (const w of words) {
+    const t = lines[lines.length - 1] ? lines[lines.length - 1] + ' ' + w : w;
+    if (g.measureText(t).width > 285 && lines[lines.length - 1]) lines.push(w);
+    else lines[lines.length - 1] = t;
+    if (lines.length === 2 && g.measureText(lines[1]).width > 285) {
+      lines[1] = lines[1].slice(0, -1) + '…'; break;
+    }
+  }
+  lines.slice(0, 2).forEach((ln, i) => g.fillText(ln, 160, lines.length === 1 ? 43 : 27 + i * 32));
+  tex.needsUpdate = true;
+  sp.visible = true;
+  sp.userData.hideAt = performance.now() + 4000;
+}
+
+function makeAvatar(colorCss, name) {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(colorCss) });
+  const body = new THREE.Mesh(bodyGeo, bodyMat); body.position.y = 0.85; group.add(body);
+  const head = new THREE.Mesh(headGeo, skinMat); head.position.y = 1.72; group.add(head);
+  for (const ex of [-0.1, 0.1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.position.set(ex, 1.76, 0.24); group.add(eye);
+  }
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), bodyMat);
+  cap.position.y = 1.78; group.add(cap);
+  group.add(makeNameSprite(name, '#ffffff'));
+  const bubble = makeBubbleSprite(); group.add(bubble);
+  const blob = new THREE.Mesh(shadowGeo, shadowMat);
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; group.add(blob);
+  group.userData.bubble = bubble;
+  return group;
+}
+
+/* ================================================================
+   PLAYER STATE + CONTROLS
+   ================================================================ */
+const myId = (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(36).slice(2));
+const myColor = pick(PALETTE);
+let myName = '';
+let started = false;
+
+const player = {
+  pos: new THREE.Vector3(rand(-2, 2), 0.3, rand(-2, 2)), // spawn on the plaza
+  vy: 0, grounded: true, ry: rand(0, Math.PI * 2), moving: false
+};
+const myAvatar = makeAvatar(myColor, 'আমি');
+scene.add(myAvatar);
+
+let camYaw = 0.6, camPitch = 0.34;
+const keys = {};
+const joy = { active: false, x: 0, y: 0, id: null };
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space' && document.activeElement !== chatInputEl) { e.preventDefault(); tryJump(); }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function tryJump() {
+  if (started && player.grounded) { player.vy = 8.2; player.grounded = false; }
+}
+document.getElementById('jumpBtn').addEventListener('pointerdown', e => { e.preventDefault(); tryJump(); });
+
+/* --- virtual joystick --- */
+const joyEl = document.getElementById('joystick');
+const knobEl = document.getElementById('joyKnob');
+function joySet(dx, dy) {
+  const max = 36;
+  const len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joy.x = dx / max; joy.y = dy / max;
+}
+joyEl.addEventListener('pointerdown', e => {
+  joy.active = true; joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId);
+  const r = joyEl.getBoundingClientRect();
+  joySet(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+  e.preventDefault();
+});
+joyEl.addEventListener('pointermove', e => {
+  if (!joy.active || e.pointerId !== joy.id) return;
+  const r = joyEl.getBoundingClientRect();
+  joySet(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+});
+const joyEnd = e => { if (e.pointerId === joy.id) { joy.active = false; joy.x = joy.y = 0; joySet(0, 0); } };
+joyEl.addEventListener('pointerup', joyEnd);
+joyEl.addEventListener('pointercancel', joyEnd);
+
+/* --- camera drag: any pointer on the scene that is not the joystick --- */
+let camDrag = null;
+container.addEventListener('pointerdown', e => {
+  if (camDrag) return;
+  camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+window.addEventListener('pointermove', e => {
+  if (!camDrag || e.pointerId !== camDrag.id) return;
+  camYaw -= (e.clientX - camDrag.x) * 0.0052;
+  camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - camDrag.y) * 0.004, 0.05, 1.05);
+  camDrag.x = e.clientX; camDrag.y = e.clientY;
+});
+const camEnd = e => { if (camDrag && e.pointerId === camDrag.id) camDrag = null; };
+window.addEventListener('pointerup', camEnd);
+window.addEventListener('pointercancel', camEnd);
+
+/* --- collision: clamp to world + push out of building AABBs --- */
+function collide(p) {
+  p.x = THREE.MathUtils.clamp(p.x, -WORLD_HALF, WORLD_HALF);
+  p.z = THREE.MathUtils.clamp(p.z, -WORLD_HALF, WORLD_HALF);
+  for (const b of colliders) {
+    const nx = Math.max(b.minX, Math.min(p.x, b.maxX));
+    const nz = Math.max(b.minZ, Math.min(p.z, b.maxZ));
+    const dx = p.x - nx, dz = p.z - nz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < PLAYER_RADIUS * PLAYER_RADIUS) {
+      if (d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        p.x = nx + dx / d * PLAYER_RADIUS;
+        p.z = nz + dz / d * PLAYER_RADIUS;
+      } else { // centre inside the box: push out along smallest penetration
+        const left = p.x - b.minX, right = b.maxX - p.x, top = p.z - b.minZ, bot = b.maxZ - p.z;
+        const m = Math.min(left, right, top, bot);
+        if (m === left) p.x = b.minX - PLAYER_RADIUS;
+        else if (m === right) p.x = b.maxX + PLAYER_RADIUS;
+        else if (m === top) p.z = b.minZ - PLAYER_RADIUS;
+        else p.z = b.maxZ + PLAYER_RADIUS;
+      }
+    }
+  }
+}
+
+function updatePlayer(dt) {
+  // input direction (camera-relative)
+  let ix = joy.x, iy = joy.y;
+  if (keys['KeyW'] || keys['ArrowUp']) iy -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) iy += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+  const len = Math.hypot(ix, iy);
+  if (len > 1) { ix /= len; iy /= len; }
+  player.moving = len > 0.12;
+
+  const sin = Math.sin(camYaw), cos = Math.cos(camYaw);
+  // forward on XZ = away from camera; right = perpendicular
+  const fx = -sin, fz = -cos, rx = cos, rz = -sin;
+  const mx = fx * -iy + rx * ix;
+  const mz = fz * -iy + rz * ix;
+
+  if (player.moving) {
+    player.pos.x += mx * PLAYER_SPEED * dt;
+    player.pos.z += mz * PLAYER_SPEED * dt;
+    player.ry = lerpAngle(player.ry, Math.atan2(mx, mz), Math.min(1, dt * 12));
+  }
+  // gravity / jump, ground level is the pad top (y=0.3) — roads are ~0, close enough
+  player.vy -= 24 * dt;
+  player.pos.y += player.vy * dt;
+  if (player.pos.y <= 0.3) { player.pos.y = 0.3; player.vy = 0; player.grounded = true; }
+
+  collide(player.pos);
+  myAvatar.position.copy(player.pos);
+  myAvatar.rotation.y = player.ry;
+  // gentle bob while walking
+  myAvatar.children[0].position.y = 0.85 + (player.moving && player.grounded ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.05 : 0);
+}
+
+/* ================================================================
+   MULTIPLAYER — Supabase Realtime: Presence + Broadcast
+   ================================================================ */
+const remotes = new Map(); // id -> {group, bubble, tx,ty,tz, try_, lastSeen, name}
+let channel = null, sbClient = null, connected = false;
+let lastPosSent = 0;
+const onlineEl = document.getElementById('onlineCount');
+
+function getRemote(id, name, color) {
+  let r = remotes.get(id);
+  if (!r) {
+    const group = makeAvatar(color || '#888888', name || 'অতিথি');
+    scene.add(group);
+    r = { group, bubble: group.userData.bubble, tx: 0, ty: 0.3, tz: 0, try_: 0, lastSeen: performance.now(), name: name || 'অতিথি' };
+    group.position.set(0, 0.3, 0);
+    remotes.set(id, r);
+  }
+  r.lastSeen = performance.now();
+  return r;
+}
+function removeRemote(id) {
+  const r = remotes.get(id);
+  if (!r) return;
+  scene.remove(r.group);
+  remotes.delete(id);
+}
+
+function connect(name) {
+  return new Promise((resolve, reject) => {
+    if (typeof window.supabase === 'undefined') { reject(new Error('no-supabase')); return; }
+    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    channel = sbClient.channel(CHANNEL_NAME, {
+      config: {
+        broadcast: { self: false },
+        presence: { key: myId }
+      }
+    });
+
+    channel.on('broadcast', { event: 'pos' }, ({ payload }) => {
+      if (!payload || payload.id === myId) return;
+      const r = getRemote(payload.id, payload.name, payload.color);
+      r.tx = payload.x; r.ty = payload.y; r.tz = payload.z; r.try_ = payload.ry;
+    });
+
+    channel.on('broadcast', { event: 'chat' }, ({ payload }) => {
+      if (!payload) return;
+      addChatMessage(payload.name, payload.text, payload.id === myId);
+      const target = payload.id === myId ? myAvatar : (remotes.get(payload.id)?.group);
+      if (target) showBubble(target.userData.bubble, payload.text);
+    });
+
+    channel.on('presence', { event: 'sync' }, () => {
+      const state = channel.presenceState();
+      onlineEl.textContent = 'অনলাইনে: ' + Object.keys(state).length + ' জন';
+    });
+    channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
+      for (const p of leftPresences || []) {
+        // presence entries carry our key as the presence key; meta holds nothing extra,
+        // so stale cleanup (below) is the reliable remover — but try key match too:
+        if (p.presence_ref && remotes.has(p.presence_ref)) removeRemote(p.presence_ref);
+      }
+    });
+
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('timeout')); } }, 12000);
+    channel.subscribe(async (status) => {
+      if (status === 'SUBSCRIBED') {
+        await channel.track({ name, color: myColor, online_at: new Date().toISOString() });
+        connected = true;
+        if (!settled) { settled = true; clearTimeout(timer); resolve(); }
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        if (!settled) { settled = true; clearTimeout(timer); reject(new Error(status)); }
+      }
+    });
+  });
+}
+
+function sendPosition(now) {
+  if (!connected || !channel || now - lastPosSent < POS_SEND_MS) return;
+  lastPosSent = now;
+  channel.send({
+    type: 'broadcast', event: 'pos',
+    payload: { id: myId, name: myName, color: myColor, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2), ry: +player.ry.toFixed(3), moving: player.moving }
+  });
+}
+
+function updateRemotes(dt) {
+  const now = performance.now();
+  const k = 1 - Math.exp(-10 * dt); // smooth interpolation toward latest position
+  for (const [id, r] of remotes) {
+    if (now - r.lastSeen > STALE_MS) { removeRemote(id); continue; }
+    r.group.position.x += (r.tx - r.group.position.x) * k;
+    r.group.position.y += (r.ty - r.group.position.y) * k;
+    r.group.position.z += (r.tz - r.group.position.z) * k;
+    r.group.rotation.y = lerpAngle(r.group.rotation.y, r.try_, k);
+    if (r.bubble.visible && now > r.bubble.userData.hideAt) r.bubble.visible = false;
+  }
+  if (myAvatar.userData.bubble.visible && now > myAvatar.userData.bubble.userData.hideAt) {
+    myAvatar.userData.bubble.visible = false;
+  }
+}
+
+/* ================================================================
+   CHAT — panel + send (rate-limited, XSS-safe via textContent)
+   ================================================================ */
+const chatPanel = document.getElementById('chatPanel');
+const chatInputEl = document.getElementById('chatInput');
+let lastChatSent = 0;
+
+function addChatMessage(name, text, mine) {
+  const div = document.createElement('div');
+  div.className = 'msg';
+  const nm = document.createElement('span');
+  nm.className = 'nm';
+  nm.textContent = name + ': ';
+  nm.style.color = mine ? '#ffd54f' : '#9be15d';
+  div.appendChild(nm);
+  div.appendChild(document.createTextNode(text));
+  chatPanel.appendChild(div);
+  while (chatPanel.children.length > 8) chatPanel.removeChild(chatPanel.firstChild);
+  // fade older messages
+  [...chatPanel.children].forEach((el, i, arr) => el.classList.toggle('old', i < arr.length - 4));
+}
+
+function sendChat() {
+  const text = chatInputEl.value.trim().slice(0, 200);
+  if (!text) return;
+  const now = performance.now();
+  if (now - lastChatSent < 1000) return; // 1 msg / sec
+  lastChatSent = now;
+  chatInputEl.value = '';
+  addChatMessage(myName, text, true);
+  showBubble(myAvatar.userData.bubble, text);
+  if (connected && channel) {
+    channel.send({ type: 'broadcast', event: 'chat', payload: { id: myId, name: myName, text, ts: Date.now() } });
+  }
+  chatInputEl.blur();
+}
+document.getElementById('chatSend').addEventListener('click', sendChat);
+chatInputEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  e.stopPropagation();
+});
+
+/* ================================================================
+   CAMERA + MAIN LOOP
+   ================================================================ */
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  if (!started) { // attract mode: slow orbit around the plaza behind the start overlay
+    const t = performance.now() * 0.00012;
+    camera.position.set(Math.sin(t) * 17, 7.5, Math.cos(t) * 17);
+    camera.lookAt(0, 1.5, 0);
+    return;
+  }
+  const dist = 8.5;
+  const cx = player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
+  const cz = player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+  const cy = player.pos.y + Math.sin(camPitch) * dist + 1.4;
+  const k = 1 - Math.exp(-14 * dt);
+  camera.position.x += (cx - camera.position.x) * k;
+  camera.position.y += (cy - camera.position.y) * k;
+  camera.position.z += (cz - camera.position.z) * k;
+  camTarget.set(player.pos.x, player.pos.y + 1.7, player.pos.z);
+  camera.lookAt(camTarget);
+}
+
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+  if (started) {
+    updatePlayer(dt);
+    sendPosition(now);
+  } else {
+    myAvatar.position.copy(player.pos);
+    myAvatar.rotation.y += dt * 0.4;
+  }
+  updateRemotes(dt);
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+loop();
+
+/* ================================================================
+   UI WIRING — start overlay, help, retry
+   ================================================================ */
+const startOverlay = document.getElementById('startOverlay');
+const nameInput = document.getElementById('nameInput');
+const startBtn = document.getElementById('startBtn');
+const connStatus = document.getElementById('connStatus');
+const connError = document.getElementById('connError');
+const retryBtn = document.getElementById('retryBtn');
+
+const guestName = 'অতিথি-' + Math.floor(100 + Math.random() * 900);
+nameInput.value = localStorage.getItem('dw-name') || '';
+nameInput.placeholder = guestName;
+
+async function startGame() {
+  myName = (nameInput.value.trim() || guestName).slice(0, 20);
+  localStorage.setItem('dw-name', myName);
+  // rebuild my name sprite with the real name
+  const old = myAvatar.children.find(c => c.isSprite && c !== myAvatar.userData.bubble);
+  if (old) { myAvatar.remove(old); old.material.map.dispose(); old.material.dispose(); }
+  myAvatar.add(makeNameSprite(myName, '#ffffff'));
+
+  startBtn.disabled = true;
+  connError.style.display = 'none';
+  retryBtn.style.display = 'none';
+  connStatus.innerHTML = '<span class="spinner"></span>সার্ভারে যুক্ত হচ্ছে...';
+  try {
+    await connect(myName);
+    started = true;
+    document.body.classList.add('playing');
+    startOverlay.classList.add('hidden');
+    addChatMessage('ঢাকা ওয়ার্ল্ড', myName + ' এসেছে! 🎉', false);
+  } catch (err) {
+    startBtn.disabled = false;
+    connStatus.textContent = '';
+    connError.textContent = 'সার্ভারে যুক্ত হতে পারিনি, আবার চেষ্টা করো। (ইন্টারনেট সংযোগটা দেখো)';
+    connError.style.display = 'block';
+    retryBtn.style.display = 'block';
+  }
+}
+startBtn.addEventListener('click', startGame);
+retryBtn.addEventListener('click', startGame);
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+
+// The world itself is ready immediately — stop the initial "connecting" text
+connStatus.textContent = '';
+
+const helpOverlay = document.getElementById('helpOverlay');
+document.getElementById('helpBtn').addEventListener('click', () => helpOverlay.classList.remove('hidden'));
+document.getElementById('helpClose').addEventListener('click', () => helpOverlay.classList.add('hidden'));
+</script>
+</body>
+</html>
