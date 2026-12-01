@@ -71,6 +71,59 @@
   .spinner { display:inline-block; width:16px; height:16px; border:3px solid #bcd8c4; border-top-color:#2a9d5c;
     border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:-3px; margin-right:6px; }
   @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* ---------- v2 additions ---------- */
+  #onlineCount { cursor:pointer; }
+  #reconn { position:fixed; top:calc(54px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    z-index:9; background:rgba(160,60,20,.88); color:#fff; font-size:13px; padding:4px 12px;
+    border-radius:16px; display:none; white-space:nowrap; }
+  #sideBtns { position:fixed; right:10px; top:calc(58px + env(safe-area-inset-top)); z-index:6;
+    display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  body:not(.playing) #sideBtns { display:none; }
+  .pill { border:none; border-radius:20px; padding:8px 13px; font-size:13.5px; font-weight:700;
+    font-family:inherit; background:rgba(8,20,32,.62); color:#fff; cursor:pointer; touch-action:none;
+    box-shadow:0 2px 8px rgba(0,0,0,.3); }
+  .pill:active { transform:scale(.95); }
+  .pill.accent { background:#ffb703; color:#402e00; }
+  #minimap { position:fixed; right:10px; top:calc(152px + env(safe-area-inset-top)); z-index:6;
+    width:110px; height:110px; border-radius:14px; border:2px solid rgba(255,255,255,.5);
+    box-shadow:0 3px 10px rgba(0,0,0,.35); touch-action:none; cursor:pointer; background:#20382a; }
+  #minimap.big { width:172px; height:172px; }
+  #minimap.hiddenMap { display:none; }
+  body:not(.playing) #minimap { display:none; }
+  #playerList { position:fixed; right:10px; top:calc(54px + env(safe-area-inset-top)); z-index:10;
+    background:rgba(8,20,32,.9); color:#fff; border-radius:12px; padding:10px 14px; min-width:172px;
+    max-width:72vw; display:none; font-size:14.5px; line-height:1.55; box-shadow:0 6px 20px rgba(0,0,0,.4); }
+  #playerList.open { display:block; }
+  #playerList h4 { font-size:13px; color:#ffd54f; margin-bottom:4px; }
+  #emoteBar { position:fixed; left:0; right:0; bottom:calc(66px + env(safe-area-inset-bottom)); z-index:7;
+    display:flex; gap:6px; justify-content:center; pointer-events:none; }
+  body:not(.playing) #emoteBar { display:none; }
+  #emoteBar button { pointer-events:auto; width:42px; height:42px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.35); background:rgba(8,20,32,.55); font-size:20px;
+    cursor:pointer; touch-action:none; line-height:1; }
+  #emoteBar button:active { transform:scale(.9); }
+  #rideBtn { position:fixed; right:16px; bottom:158px; z-index:6; border:none; border-radius:24px;
+    padding:11px 16px; font-size:15px; font-weight:700; font-family:inherit; background:#2a9d5c; color:#fff;
+    cursor:pointer; touch-action:none; display:none; box-shadow:0 3px 10px rgba(0,0,0,.35); }
+  #rideBtn:active { transform:scale(.95); }
+  #bellBtn { position:fixed; right:16px; bottom:226px; z-index:6; width:52px; height:52px; border-radius:50%;
+    border:2px solid rgba(255,255,255,.35); background:rgba(8,20,32,.6); font-size:22px; cursor:pointer;
+    touch-action:none; display:none; line-height:1; }
+  body.playing #bellBtn { display:block; }
+  #bellBtn:active { transform:scale(.9); }
+  #toast { position:fixed; left:50%; bottom:calc(124px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    z-index:15; background:rgba(8,20,32,.9); color:#fff; font-size:14.5px; padding:9px 16px; border-radius:20px;
+    opacity:0; pointer-events:none; transition:opacity .3s; white-space:nowrap; max-width:92vw; }
+  #toast.show { opacity:1; }
+  .swatches { display:flex; gap:9px; justify-content:center; margin:2px 0 14px; }
+  .swatches button { width:34px; height:34px; border-radius:50%; border:3px solid rgba(0,0,0,.12); cursor:pointer; padding:0; }
+  .swatches button.sel { border-color:#17301d; transform:scale(1.15); }
+  .hintline { font-size:13px; color:#5a6b5e; margin-top:12px; line-height:1.55; }
+  .ghostbtn { width:100%; border:2px solid #2a9d5c; border-radius:12px; padding:11px; font-size:16px;
+    font-weight:700; font-family:inherit; background:#fff; color:#1e7a46; cursor:pointer; margin-top:10px; }
+  .ghostbtn:active { transform:scale(.98); }
+  .ghostbtn:disabled { opacity:.6; }
 </style>
 </head>
 <body>
@@ -85,8 +138,29 @@
   </div>
 </div>
 
+<div id="reconn">আবার যুক্ত হচ্ছে...</div>
+
+<!-- Player list (tap the online count) -->
+<div id="playerList"><h4>অনলাইনে আছে</h4><div id="playerNames"></div></div>
+
+<!-- Side action buttons -->
+<div id="sideBtns">
+  <button id="shareBtn" class="pill accent">📣 বন্ধুদের ডাকো</button>
+  <button id="callRickBtn" class="pill">🛺 রিকশা ডাকো</button>
+</div>
+
+<!-- Minimap -->
+<canvas id="minimap" width="220" height="220" title="ম্যাপ"></canvas>
+
 <!-- Chat -->
 <div id="chatPanel"></div>
+<div id="emoteBar">
+  <button data-emote="👋" title="হাত নাড়াও">👋</button>
+  <button data-emote="😂" title="হাসি">😂</button>
+  <button data-emote="❤️" title="ভালোবাসা">❤️</button>
+  <button data-emote="🎉" title="উৎসব">🎉</button>
+  <button data-emote="😮" title="অবাক">😮</button>
+</div>
 <div id="chatBar">
   <input id="chatInput" type="text" maxlength="200" placeholder="কিছু লিখো..." autocomplete="off">
   <button id="chatSend">পাঠাও</button>
@@ -95,6 +169,9 @@
 <!-- Touch controls -->
 <div id="joystick"><div id="joyKnob"></div></div>
 <button id="jumpBtn">লাফ</button>
+<button id="rideBtn">রিকশায় ওঠো</button>
+<button id="bellBtn" title="রিকশার বেল">🔔</button>
+<div id="toast"></div>
 
 <!-- Start / name overlay -->
 <div id="startOverlay" class="overlay">
@@ -103,7 +180,11 @@
     <p class="sub">ঢাকার পাড়ায় ঘুরে বেড়াও, সবার সাথে আড্ডা দাও!<br>কোনো সাইনআপ নেই — নাম দিলেই খেলা শুরু।</p>
     <label for="nameInput">তোমার নাম</label>
     <input id="nameInput" type="text" maxlength="20" autocomplete="off">
+    <label>তোমার রঙ</label>
+    <div class="swatches" id="swatches"></div>
     <button id="startBtn" class="bigbtn">খেলা শুরু</button>
+    <button id="startRickBtn" class="ghostbtn">🛺 রিকশা ডাকো — রিকশা নিয়ে শুরু</button>
+    <p class="hintline">📱 বাম জয়স্টিকে হাঁটো · ডান দিকে আঙুল টেনে তাকাও · 🛺 রিকশায় চড়ে দ্রুত ঘোরো · 💬 সবার সাথে আড্ডা দাও!</p>
     <div id="connStatus"><span class="spinner"></span>সার্ভারে যুক্ত হচ্ছে...</div>
     <div id="connError"></div>
     <button id="retryBtn" class="bigbtn">আবার চেষ্টা করো</button>
@@ -116,8 +197,10 @@
     <h1 style="font-size:23px;">কীভাবে খেলবে</h1>
     <div class="helptext">
       📱 <b>মোবাইল:</b> বাম পাশের জয়স্টিক দিয়ে হাঁটো, ডান পাশে আঙুল টেনে চারদিকে তাকাও, "লাফ" বাটনে লাফ দাও।<br>
-      💻 <b>কম্পিউটার:</b> W A S D বা অ্যারো কি দিয়ে হাঁটো, মাউস টেনে ক্যামেরা ঘোরাও, Space চাপে লাফ।<br>
-      💬 নিচের বাক্সে লিখে সবার সাথে আড্ডা দাও — তোমার কথা মাথার ওপরেও ভাসবে!
+      💻 <b>কম্পিউটার:</b> W A S D বা অ্যারো কি দিয়ে হাঁটো, মাউস টেনে ক্যামেরা ঘোরাও, Space চাপে লাফ, B চাপে বেল।<br>
+      🛺 <b>রিকশা:</b> "রিকশা ডাকো" চাপলে তোমার রঙের রিকশা পাশে আসবে — কাছে গিয়ে "রিকশায় ওঠো" চাপলেই দ্বিগুণ গতিতে ঘুরতে পারবে! 🔔 বেল বাজিয়ে সবাইকে শোনাও।<br>
+      💬 নিচের বাক্সে লিখে সবার সাথে আড্ডা দাও — তোমার কথা মাথার ওপরেও ভাসবে! ইমোজি বাটনে ভাব প্রকাশ করো।<br>
+      🗺️ ডান পাশের ম্যাপে সবাইকে দেখা যায় — ম্যাপে ট্যাপ করলে বড়/লুকানো যায়। "অনলাইনে" লেখায় ট্যাপ করলে কে কে আছে দেখা যাবে।
     </div>
     <button id="helpClose" class="bigbtn" style="margin-top:16px;">বুঝেছি</button>
   </div>
@@ -134,11 +217,13 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   ঢাকা ওয়ার্ল্ড (Dhaka World) v1
+   ঢাকা ওয়ার্ল্ড (Dhaka World) v2
    - Three.js (vendored) for the 3D world
    - Supabase Realtime (MeetBook project) for multiplayer + chat
    - Channel: 'dhaka-world-main' — Presence = roster,
-     Broadcast 'pos' = positions, Broadcast 'chat' = chat messages
+     Broadcast 'pos' = positions + rickshaw state, 'chat' = chat,
+     'emote' = emotes, 'bell' = rickshaw bells
+   - Traffic + NPC pedestrians are local ambience (not networked).
    - No database, no auth: guests only.
    ================================================================ */
 
@@ -185,11 +270,13 @@ const sun = new THREE.DirectionalLight(0xfff2d8, 1.1);
 sun.position.set(40, 70, 25);
 scene.add(sun);
 
-window.addEventListener('resize', () => {
+function onResize() {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 60));
 
 /* ================================================================
    Canvas-texture helpers
@@ -269,6 +356,11 @@ const ROAD_W = 13;
 const STRIPS = [[-120, -90.5], [-77.5, -34.5], [-21.5, 21.5], [34.5, 77.5], [90.5, 120]];
 const padMat = new THREE.MeshLambertMaterial({ color: 0x9aa0a3 });
 const roofMat = new THREE.MeshLambertMaterial({ color: 0x6b6259 });
+const tankGeo = new THREE.CylinderGeometry(1.05, 1.05, 1.6, 12);
+const tankMat = new THREE.MeshLambertMaterial({ color: 0x21262b });
+const concreteMat = new THREE.MeshLambertMaterial({ color: 0xb9b3a8 });
+const bambooGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 5);
+const bambooMat = new THREE.MeshLambertMaterial({ color: 0xc9a86a });
 const FACADE_COLORS = ['#d9a05b', '#b7c9d6', '#e0b7a4', '#a8c3a0', '#d6c26e', '#c48fb1', '#9fb6c9', '#e5e0d5'];
 const facadeMats = FACADE_COLORS.map(col =>
   new THREE.MeshLambertMaterial({ map: buildingTexture(col) }));
@@ -280,16 +372,37 @@ const SHOP_SIGNS = [
 let shopIdx = 0, buildingCount = 0;
 
 function addBuilding(cx, cz, w, d, h) {
-  const wall = pick(facadeMats).clone();
-  wall.map = wall.map.clone();
-  wall.map.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
-  wall.map.needsUpdate = true;
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
-    [wall, wall, roofMat, roofMat, wall, wall]);
+  const construction = Math.random() < 0.07; // a few buildings are still being built
+  let mesh;
+  if (construction) {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      [concreteMat, concreteMat, roofMat, roofMat, concreteMat, concreteMat]);
+  } else {
+    const wall = pick(facadeMats).clone();
+    wall.map = wall.map.clone();
+    wall.map.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
+    wall.map.needsUpdate = true;
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+      [wall, wall, roofMat, roofMat, wall, wall]);
+  }
   mesh.position.set(cx, h / 2 + 0.3, cz);
   scene.add(mesh);
   colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
   buildingCount++;
+  if (construction) {
+    // bamboo scaffolding poles rising past the roofline
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) {
+      const pole = new THREE.Mesh(bambooGeo, bambooMat);
+      pole.scale.y = h + 3.5;
+      pole.position.set(cx + px * (w / 2 + 0.45), (h + 3.5) / 2 + 0.3, cz + pz * (d / 2 + 0.45));
+      scene.add(pole);
+    }
+  } else if (Math.random() < 0.22) {
+    // rooftop water tank
+    const tank = new THREE.Mesh(tankGeo, tankMat);
+    tank.position.set(cx + rand(-w / 4, w / 4), h + 0.3 + 0.8, cz + rand(-d / 4, d / 4));
+    scene.add(tank);
+  }
   return mesh;
 }
 
@@ -419,6 +532,7 @@ function makeRickshaw(bodyColor) {
   saddle.position.set(0, 0.95, 0.28); g.add(saddle);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.0), body);
   frame.position.set(0, 0.55, 0.3); frame.rotation.x = 0.25; g.add(frame);
+  g.userData.bodyMat = body; // so player rickshaws can be recolored
   return g;
 }
 for (const [rx, rz, ry, col] of [
@@ -427,6 +541,312 @@ for (const [rx, rz, ry, col] of [
 ]) {
   const r = makeRickshaw(col); r.position.set(rx, 0.3, rz); r.rotation.y = ry; scene.add(r);
 }
+/* ================================================================
+   WORLD DETAIL — arch, billboards, bus stop, tea stall, planter,
+   flowers, clouds (all static scenery, local only)
+   ================================================================ */
+{ // Welcome arch at the north edge of the plaza
+  const poleGeo = new THREE.CylinderGeometry(0.16, 0.2, 5.2, 8);
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x1e7a46 });
+  for (const px of [-3.8, 3.8]) {
+    const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.set(px, 2.6, -9); scene.add(pole);
+  }
+  const archTex = canvasTexture(1024, 192, (g, w, h) => {
+    g.fillStyle = '#1e7a46'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffd54f'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 84px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+    g.fillText('ঢাকা ওয়ার্ল্ডে স্বাগতম', w / 2, h / 2 + 4);
+  });
+  const arch = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 1.75),
+    new THREE.MeshBasicMaterial({ map: archTex, side: THREE.DoubleSide }));
+  arch.position.set(0, 4.55, -9); scene.add(arch);
+}
+
+function addBillboard(x, z, ry, text, sub, bg) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 6.4, 8), lampPoleMat);
+  pole.position.y = 3.2; g.add(pole);
+  const tex = canvasTexture(1024, 384, (gg, w, h) => {
+    gg.fillStyle = bg; gg.fillRect(0, 0, w, h);
+    gg.strokeStyle = 'rgba(255,255,255,0.9)'; gg.lineWidth = 10; gg.strokeRect(14, 14, w - 28, h - 28);
+    gg.fillStyle = '#ffffff'; gg.textAlign = 'center'; gg.textBaseline = 'middle';
+    gg.font = '700 92px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+    gg.fillText(text, w / 2, h / 2 - 42);
+    gg.font = '600 54px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+    gg.fillText(sub, w / 2, h / 2 + 62);
+  });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 2.8),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  board.position.y = 6.4; g.add(board);
+  g.position.set(x, 0.3, z); g.rotation.y = ry;
+  scene.add(g);
+}
+addBillboard(36.5, -40, -Math.PI / 2, 'ফুচকা মামা', 'সেরা ফুচকা!', '#b33939');
+addBillboard(-36.5, 44, Math.PI / 2, 'পড়াশোনা', 'ফ্রি মডেল টেস্ট', '#205a9e');
+addBillboard(44, 36.5, Math.PI, 'আড্ডাBook', 'আড্ডাBook-এ যোগ দাও', '#6d3ba3');
+
+{ // Bus stop shelter beside the x=28 road (the inner-loop bus pauses here)
+  const g = new THREE.Group();
+  const poleM = new THREE.MeshLambertMaterial({ color: 0x546e7a });
+  for (const px of [-1.5, 1.5]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.7, 6), poleM);
+    p.position.set(px, 1.35, 0); g.add(p);
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 1.7),
+    new THREE.MeshLambertMaterial({ color: 0x2a9d5c }));
+  roof.position.y = 2.75; g.add(roof);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 0.5),
+    new THREE.MeshLambertMaterial({ color: 0x8a5a2b }));
+  bench.position.set(0, 0.65, 0.25); g.add(bench);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6),
+    new THREE.MeshBasicMaterial({ map: signTexture('বাস স্টপ', '#205a9e'), side: THREE.DoubleSide }));
+  sign.position.set(0, 2.2, -0.86); g.add(sign);
+  g.position.set(36.6, 0.3, -6); g.rotation.y = -Math.PI / 2;
+  scene.add(g);
+  colliders.push({ minX: 35.6, maxX: 37.6, minZ: -7.8, maxZ: -4.2 });
+}
+
+{ // Dustbins
+  const binGeo = new THREE.CylinderGeometry(0.3, 0.26, 0.8, 10);
+  const binMat = new THREE.MeshLambertMaterial({ color: 0x2e7d32 });
+  for (const [bx, bz] of [[-8, -8], [8, 8], [-8, 8], [8, -8], [36, -20], [-36, 20], [60, 40], [-60, -40]]) {
+    const bin = new THREE.Mesh(binGeo, binMat); bin.position.set(bx, 0.7, bz); scene.add(bin);
+  }
+}
+
+{ // Road-side tea stall with umbrella, NW corner of the park
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({ color: 0x9c6b30 });
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.0, 0.95), wood); counter.position.y = 0.5; g.add(counter);
+  const kettle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 8), tankMat); kettle.position.set(-0.6, 1.15, 0); g.add(kettle);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.7, 6), wood); pole.position.set(0.9, 1.35, -0.3); g.add(pole);
+  const umb = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.55, 10),
+    new THREE.MeshLambertMaterial({ color: 0xd32f2f }));
+  umb.position.set(0.9, 2.8, -0.3); g.add(umb);
+  const stoolGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.45, 8);
+  for (const [sx, sz] of [[-0.7, 1.1], [0.3, 1.2], [1.2, 0.9]]) {
+    const s = new THREE.Mesh(stoolGeo, wood); s.position.set(sx, 0.22, sz); g.add(s);
+  }
+  g.position.set(-15, 0.3, 15); g.rotation.y = 0.7;
+  scene.add(g);
+  colliders.push({ minX: -16.4, maxX: -13.6, minZ: 13.8, maxZ: 16.2 });
+}
+
+{ // Circular planter at the plaza centre + park flowers
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.1, 0.55, 20, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0xa15c48, side: THREE.DoubleSide }));
+  ring.position.set(0, 0.58, 0); scene.add(ring);
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(2.0, 20),
+    new THREE.MeshLambertMaterial({ color: 0x4a3521 }));
+  soil.rotation.x = -Math.PI / 2; soil.position.set(0, 0.86, 0); scene.add(soil);
+  colliders.push({ minX: -2.1, maxX: 2.1, minZ: -2.1, maxZ: 2.1 });
+
+  const N = 110, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const palette = [[1, 0.45, 0.65], [1, 0.85, 0.3], [1, 1, 1], [1, 0.55, 0.2], [0.75, 0.5, 1]];
+  let placed = 0, guard = 0;
+  while (placed < N && guard++ < 900) {
+    const x = rand(-20.5, 20.5), z = rand(-20.5, 20.5);
+    if (Math.hypot(x, z) < 7.6) continue;                    // keep the plaza clear
+    if (Math.hypot(x - 10.5, z - 10.5) < 5.6) continue;     // keep the pond clear
+    pos[placed * 3] = x; pos[placed * 3 + 1] = 0.52; pos[placed * 3 + 2] = z;
+    const c = pick(palette);
+    col[placed * 3] = c[0]; col[placed * 3 + 1] = c[1]; col[placed * 3 + 2] = c[2];
+    placed++;
+  }
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  fg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(fg, new THREE.PointsMaterial({ size: 0.24, vertexColors: true, sizeAttenuation: true })));
+}
+addTree(0, 0, 0.95); // tree growing out of the central planter
+
+/* Second tree type: tall rain-tree with a flat wide canopy */
+const palmTrunkGeo = new THREE.CylinderGeometry(0.11, 0.17, 3.1, 6);
+const palmTopGeo = new THREE.SphereGeometry(1.55, 10, 8);
+function addTree2(x, z, s = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(palmTrunkGeo, trunkMat); trunk.position.y = 1.55; trunk.rotation.z = 0.06; g.add(trunk);
+  const top = new THREE.Mesh(palmTopGeo, pick(leafMats)); top.position.y = 3.35; top.scale.set(1.25, 0.55, 1.25); g.add(top);
+  g.position.set(x, 0.3, z); g.scale.setScalar(s);
+  scene.add(g);
+}
+addTree2(-19, -6); addTree2(19, 8); addTree2(-6, 19); addTree2(36, -34); addTree2(-36, 30); addTree2(58, 58, 1.1);
+
+/* ---- Clouds: soft sprite blobs drifting across the sky ---- */
+const cloudTex = canvasTexture(256, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  for (const [x, y, r] of [[70, 80, 38], [120, 65, 48], [175, 80, 40], [100, 88, 42], [150, 90, 36]]) {
+    const grad = g.createRadialGradient(x, y, 4, x, y, r);
+    grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+});
+const cloudMat = new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+const clouds = [];
+for (let i = 0; i < 10; i++) {
+  const sp = new THREE.Sprite(cloudMat);
+  sp.position.set(rand(-170, 170), rand(52, 74), rand(-150, 150));
+  sp.scale.set(rand(26, 44), rand(11, 17), 1);
+  sp.userData.vx = rand(0.4, 0.95);
+  scene.add(sp); clouds.push(sp);
+}
+function updateClouds(dt) {
+  for (const c of clouds) {
+    c.position.x += c.userData.vx * dt;
+    if (c.position.x > 195) c.position.x = -195;
+  }
+}
+
+/* ================================================================
+   LIVING TRAFFIC — local simulation on fixed road loops.
+   NOT networked: every client simulates the same ambience.
+   ================================================================ */
+const tireMat = new THREE.MeshLambertMaterial({ color: 0x1c2126 });
+const glassMat = new THREE.MeshLambertMaterial({ color: 0x22384a });
+const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+const headlightGeo = new THREE.BoxGeometry(0.34, 0.2, 0.06);
+const busWheelGeo = new THREE.CylinderGeometry(0.52, 0.52, 0.3, 12); busWheelGeo.rotateZ(Math.PI / 2);
+const carWheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 10); carWheelGeo.rotateZ(Math.PI / 2);
+const cngWheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10); cngWheelGeo.rotateZ(Math.PI / 2);
+
+function addWheels(g, geo, positions) {
+  for (const [x, y, z] of positions) {
+    const w = new THREE.Mesh(geo, tireMat); w.position.set(x, y, z); g.add(w);
+  }
+}
+function addHeadlights(g, y, z, xs) {
+  for (const x of xs) {
+    const hl = new THREE.Mesh(headlightGeo, headlightMat); hl.position.set(x, y, z); g.add(hl);
+  }
+}
+function makeVehicleMesh(type, color) {
+  const g = new THREE.Group();
+  const body = new THREE.MeshLambertMaterial({ color });
+  if (type === 'bus') {
+    const main = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.3, 7.0), body); main.position.y = 1.55; g.add(main);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.85, 5.9), glassMat); band.position.set(0, 2.0, -0.2); g.add(band);
+    addWheels(g, busWheelGeo, [[-1.1, 0.52, 2.35], [1.1, 0.52, 2.35], [-1.1, 0.52, -2.35], [1.1, 0.52, -2.35]]);
+    addHeadlights(g, 0.95, 3.53, [-0.75, 0.75]);
+  } else if (type === 'car') {
+    const main = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.62, 4.1), body); main.position.y = 0.62; g.add(main);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.0), glassMat); cab.position.set(0, 1.18, -0.15); g.add(cab);
+    addWheels(g, carWheelGeo, [[-0.82, 0.36, 1.35], [0.82, 0.36, 1.35], [-0.82, 0.36, -1.35], [0.82, 0.36, -1.35]]);
+    addHeadlights(g, 0.68, 2.08, [-0.55, 0.55]);
+  } else { // cng auto-rickshaw
+    const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 2.7), body); main.position.y = 1.0; g.add(main);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.6, 0.08), glassMat); shield.position.set(0, 1.35, 1.32); g.add(shield);
+    addWheels(g, cngWheelGeo, [[0, 0.3, 1.05], [-0.68, 0.3, -0.95], [0.68, 0.3, -0.95]]);
+    addHeadlights(g, 0.85, 1.38, [0]);
+  }
+  return g;
+}
+
+const INNER_LOOP = [[31, -31], [31, 31], [-31, 31], [-31, -31]];
+const OUTER_LOOP = [[87, -87], [-87, -87], [-87, 87], [87, 87]];
+const traffic = [];
+function addVehicle(type, color, loop, startSeg, speed, stopsAtBusStop) {
+  const g = makeVehicleMesh(type, color);
+  const p = loop[startSeg];
+  g.position.set(p[0], 0.02, p[1]);
+  const nxt = loop[(startSeg + 1) % loop.length];
+  g.rotation.y = Math.atan2(nxt[0] - p[0], nxt[1] - p[1]);
+  scene.add(g);
+  traffic.push({ g, pts: loop, i: (startSeg + 1) % loop.length, speed, speedNow: speed, stopT: 0, stopCooldown: 0, stopsAtBusStop });
+}
+addVehicle('bus', 0x43a047, INNER_LOOP, 0, 7, true);
+addVehicle('car', 0xe53935, INNER_LOOP, 2, 10.5, false);
+addVehicle('cng', 0x2e7d32, INNER_LOOP, 1, 8.5, false);
+addVehicle('bus', 0xf9a825, OUTER_LOOP, 0, 7.5, false);
+addVehicle('car', 0x1e88e5, OUTER_LOOP, 1, 11, false);
+addVehicle('cng', 0x00897b, OUTER_LOOP, 3, 9, false);
+
+function updateTraffic(dt) {
+  for (const v of traffic) {
+    const p = v.g.position;
+    if (v.stopCooldown > 0) v.stopCooldown -= dt;
+    if (v.stopsAtBusStop && v.stopCooldown <= 0 && Math.abs(p.x - 31) < 0.9 && Math.abs(p.z + 6) < 1.8) {
+      v.stopT = 2.5; v.stopCooldown = 25; // pause at the bus stop shelter
+    }
+    let target = v.speed;
+    if (v.stopT > 0) { v.stopT -= dt; target = 0; }
+    if (started) { // brake if the player stands right in front
+      const fx = Math.sin(v.g.rotation.y), fz = Math.cos(v.g.rotation.y);
+      const dx = player.pos.x - p.x, dz = player.pos.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 5.5 && dist > 0.01) {
+        const dot = (dx * fx + dz * fz) / dist;
+        const perp = Math.abs(dx * fz - dz * fx);
+        if (dot > 0.7 && perp < 1.9) target = 0;
+      }
+    }
+    v.speedNow += (target - v.speedNow) * Math.min(1, dt * 3.5);
+    if (v.speedNow < 0.05) continue;
+    const tgt = v.pts[v.i];
+    const dx = tgt[0] - p.x, dz = tgt[1] - p.z;
+    if (Math.hypot(dx, dz) < 1.6) { v.i = (v.i + 1) % v.pts.length; continue; }
+    const want = Math.atan2(dx, dz);
+    v.g.rotation.y = lerpAngle(v.g.rotation.y, want, Math.min(1, dt * 2.6));
+    p.x += Math.sin(v.g.rotation.y) * v.speedNow * dt;
+    p.z += Math.cos(v.g.rotation.y) * v.speedNow * dt;
+  }
+}
+
+/* ================================================================
+   NPC PEDESTRIANS — local ambience walkers on fixed paths
+   ================================================================ */
+const npcBodyGeo = new THREE.CapsuleGeometry(0.32, 0.6, 4, 10);
+const npcHeadGeo = new THREE.SphereGeometry(0.26, 12, 10);
+const npcSkinMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a });
+const npcShadowGeo = new THREE.CircleGeometry(0.48, 14);
+const npcShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
+function makePedestrian(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(npcBodyGeo, new THREE.MeshLambertMaterial({ color }));
+  body.position.y = 0.85; g.add(body);
+  const head = new THREE.Mesh(npcHeadGeo, npcSkinMat); head.position.y = 1.7; g.add(head);
+  const blob = new THREE.Mesh(npcShadowGeo, npcShadowMat);
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; g.add(blob);
+  return g;
+}
+const PARK_LOOP = [[-18, -18], [18, -18], [18, 18], [-18, 18]];
+const SIDE_LOOP = [[-33.5, -33.5], [33.5, -33.5], [33.5, 33.5], [-33.5, 33.5]];
+const npcs = [];
+function addNPC(pts, startSeg, speed, color, pingpong = false) {
+  const g = makePedestrian(color);
+  const p = pts[startSeg];
+  g.position.set(p[0], 0.3, p[1]);
+  scene.add(g);
+  npcs.push({ g, pts, i: (startSeg + 1) % pts.length, speed, phase: rand(0, 6), pingpong, dir: 1 });
+}
+addNPC(PARK_LOOP, 0, 1.7, 0xd35400); addNPC(PARK_LOOP, 1, 2.0, 0x2471a3); addNPC(PARK_LOOP, 2, 1.5, 0x7d3c98);
+addNPC([...PARK_LOOP].reverse(), 1, 1.8, 0x1e8449);
+addNPC(SIDE_LOOP, 0, 2.1, 0xb7950b); addNPC(SIDE_LOOP, 1, 1.6, 0x884ea0); addNPC(SIDE_LOOP, 3, 1.9, 0xba4a00);
+addNPC([[-18, 5], [18, 5]], 0, 1.7, 0x117a65, true);
+addNPC([[5, -18], [5, 18]], 0, 2.2, 0x922b21, true);
+
+function updateNPCs(dt) {
+  const now = performance.now();
+  for (const n of npcs) {
+    const p = n.g.position;
+    const tgt = n.pts[n.i];
+    const dx = tgt[0] - p.x, dz = tgt[1] - p.z;
+    if (Math.hypot(dx, dz) < 0.7) {
+      if (n.pingpong) {
+        if (n.i === n.pts.length - 1) n.dir = -1; else if (n.i === 0) n.dir = 1;
+        n.i += n.dir;
+      } else n.i = (n.i + 1) % n.pts.length;
+      continue;
+    }
+    const want = Math.atan2(dx, dz);
+    n.g.rotation.y = lerpAngle(n.g.rotation.y, want, Math.min(1, dt * 4));
+    p.x += Math.sin(n.g.rotation.y) * n.speed * dt;
+    p.z += Math.cos(n.g.rotation.y) * n.speed * dt;
+    n.g.children[0].position.y = 0.85 + Math.abs(Math.sin(now * 0.009 + n.phase)) * 0.055; // walk bob
+  }
+}
+
 /* ================================================================
    AVATARS — low-poly character + name sprite + speech bubble
    ================================================================ */
@@ -488,6 +908,43 @@ function showBubble(sp, text) {
   sp.userData.hideAt = performance.now() + 4000;
 }
 
+function makeEmoteSprite() {
+  const c = document.createElement('canvas'); c.width = 160; c.height = 160;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(0.1, 0.1, 1); sp.position.y = 3.85; sp.renderOrder = 22;
+  sp.visible = false;
+  sp.userData = { canvas: c, tex, hideAt: 0, popAt: 0 };
+  return sp;
+}
+function showEmote(group, emoji) {
+  const sp = group.userData.emote;
+  if (!sp) return;
+  const { canvas, tex } = sp.userData;
+  const g = canvas.getContext('2d');
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.font = '112px "Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(emoji, 80, 86);
+  tex.needsUpdate = true;
+  sp.visible = true;
+  sp.userData.popAt = performance.now();
+  sp.userData.hideAt = performance.now() + 2500;
+}
+// per-frame emote pop/hide for every avatar (self + remotes)
+function updateAvatarFx(now) {
+  const handle = g => {
+    const e = g.userData.emote;
+    if (!e || !e.visible) return;
+    if (now > e.userData.hideAt) { e.visible = false; return; }
+    const t = Math.min(1, (now - e.userData.popAt) / 200);
+    const s = 1.6 * (0.35 + 0.65 * (1 - Math.pow(1 - t, 3))); // ease-out pop
+    e.scale.set(s, s, 1);
+  };
+  handle(myAvatar);
+  for (const r of remotes.values()) handle(r.group);
+}
+
 function makeAvatar(colorCss, name) {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(colorCss) });
@@ -500,9 +957,12 @@ function makeAvatar(colorCss, name) {
   cap.position.y = 1.78; group.add(cap);
   group.add(makeNameSprite(name, '#ffffff'));
   const bubble = makeBubbleSprite(); group.add(bubble);
+  const emote = makeEmoteSprite(); group.add(emote);
   const blob = new THREE.Mesh(shadowGeo, shadowMat);
   blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; group.add(blob);
   group.userData.bubble = bubble;
+  group.userData.emote = emote;
+  group.userData.bodyMat = bodyMat;
   return group;
 }
 
@@ -510,12 +970,12 @@ function makeAvatar(colorCss, name) {
    PLAYER STATE + CONTROLS
    ================================================================ */
 const myId = (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(36).slice(2));
-const myColor = pick(PALETTE);
+let myColor = localStorage.getItem('dw-color') || pick(PALETTE);
 let myName = '';
 let started = false;
 
 const player = {
-  pos: new THREE.Vector3(rand(-2, 2), 0.3, rand(-2, 2)), // spawn on the plaza
+  pos: new THREE.Vector3(4.5 + rand(-1, 1), 0.3, 6.5 + rand(-1, 1)), // spawn on the plaza, SE of the planter
   vy: 0, grounded: true, ry: rand(0, Math.PI * 2), moving: false
 };
 const myAvatar = makeAvatar(myColor, 'আমি');
@@ -528,11 +988,16 @@ const joy = { active: false, x: 0, y: 0, id: null };
 window.addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Space' && document.activeElement !== chatInputEl) { e.preventDefault(); tryJump(); }
+  if (e.code === 'KeyB' && document.activeElement !== chatInputEl) ringBell();
+  if (e.code === 'Escape') {
+    playerListEl.classList.remove('open');
+    document.getElementById('helpOverlay').classList.add('hidden');
+  }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; });
 
 function tryJump() {
-  if (started && player.grounded) { player.vy = 8.2; player.grounded = false; }
+  if (started && player.grounded && !riding) { player.vy = 8.2; player.grounded = false; }
 }
 document.getElementById('jumpBtn').addEventListener('pointerdown', e => { e.preventDefault(); tryJump(); });
 
@@ -603,6 +1068,83 @@ function collide(p) {
   }
 }
 
+/* ================================================================
+   RICKSHAW — my own rickshaw: summon / mount / dismount.
+   Its transform rides along in my 'pos' packets (see sendPosition).
+   ================================================================ */
+const myRick = { group: null, has: false, parked: new THREE.Vector3(), ry: 0 };
+let riding = false;
+
+function ensureMyRick() {
+  if (!myRick.group) {
+    myRick.group = makeRickshaw(new THREE.Color(myColor).getHex());
+    myRick.group.visible = false;
+    scene.add(myRick.group);
+  }
+  if (myRick.group.userData.bodyMat) myRick.group.userData.bodyMat.color.set(myColor);
+  return myRick.group;
+}
+function summonRickshaw() {
+  const g = ensureMyRick();
+  // park it beside the player, on their right
+  const rx = Math.cos(player.ry), rz = -Math.sin(player.ry);
+  myRick.parked.set(player.pos.x + rx * 2.1, 0.3, player.pos.z + rz * 2.1);
+  collide(myRick.parked);
+  myRick.parked.y = 0.3;
+  myRick.ry = player.ry;
+  myRick.has = true;
+  g.position.copy(myRick.parked);
+  g.rotation.y = myRick.ry;
+  g.visible = true;
+}
+function mountRickshaw() {
+  if (!myRick.has || riding) return;
+  riding = true;
+  player.vy = 0; player.grounded = true;
+}
+function dismountRickshaw() {
+  if (!riding) return;
+  riding = false;
+  myRick.parked.set(player.pos.x, 0.3, player.pos.z);
+  myRick.ry = player.ry;
+  if (myRick.group) {
+    myRick.group.position.copy(myRick.parked);
+    myRick.group.rotation.y = myRick.ry;
+  }
+  // step off to the right side so we don't stand inside the rickshaw
+  player.pos.x += Math.cos(player.ry) * 1.5;
+  player.pos.z += -Math.sin(player.ry) * 1.5;
+  player.pos.y = 0.3;
+  collide(player.pos);
+}
+
+/* ================================================================
+   AUDIO — synthesized rickshaw bell (WebAudio, no audio files).
+   The context is created/resumed on the start button (user gesture).
+   ================================================================ */
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no audio */ }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playBell(vol = 0.25) {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const strike = (freq, dt, v) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t0 + dt);
+    g.gain.linearRampToValueAtTime(v, t0 + dt + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.5);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0 + dt); o.stop(t0 + dt + 0.55);
+  };
+  strike(1568, 0, vol); strike(2093, 0.07, vol * 0.7);       // ding-ding!
+  strike(1568, 0.17, vol * 0.8); strike(2093, 0.24, vol * 0.5);
+}
+
 function updatePlayer(dt) {
   // input direction (camera-relative)
   let ix = joy.x, iy = joy.y;
@@ -620,10 +1162,11 @@ function updatePlayer(dt) {
   const mx = fx * -iy + rx * ix;
   const mz = fz * -iy + rz * ix;
 
+  const speed = riding ? PLAYER_SPEED * 2.2 : PLAYER_SPEED; // rickshaw is ~2.2x faster
   if (player.moving) {
-    player.pos.x += mx * PLAYER_SPEED * dt;
-    player.pos.z += mz * PLAYER_SPEED * dt;
-    player.ry = lerpAngle(player.ry, Math.atan2(mx, mz), Math.min(1, dt * 12));
+    player.pos.x += mx * speed * dt;
+    player.pos.z += mz * speed * dt;
+    player.ry = lerpAngle(player.ry, Math.atan2(mx, mz), Math.min(1, dt * (riding ? 7 : 12)));
   }
   // gravity / jump, ground level is the pad top (y=0.3) — roads are ~0, close enough
   player.vy -= 24 * dt;
@@ -631,26 +1174,43 @@ function updatePlayer(dt) {
   if (player.pos.y <= 0.3) { player.pos.y = 0.3; player.vy = 0; player.grounded = true; }
 
   collide(player.pos);
-  myAvatar.position.copy(player.pos);
   myAvatar.rotation.y = player.ry;
-  // gentle bob while walking
-  myAvatar.children[0].position.y = 0.85 + (player.moving && player.grounded ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.05 : 0);
+  if (riding && myRick.group) {
+    // rickshaw under me; I sit on the saddle (slightly forward + raised)
+    myRick.group.position.set(player.pos.x, 0.3, player.pos.z);
+    myRick.group.rotation.y = player.ry;
+    myAvatar.position.set(
+      player.pos.x + Math.sin(player.ry) * 0.30, 0.82,
+      player.pos.z + Math.cos(player.ry) * 0.30);
+    myAvatar.children[0].position.y = 0.85;
+  } else {
+    myAvatar.position.copy(player.pos);
+    // gentle bob while walking
+    myAvatar.children[0].position.y = 0.85 + (player.moving && player.grounded ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.05 : 0);
+  }
 }
 
 /* ================================================================
    MULTIPLAYER — Supabase Realtime: Presence + Broadcast
    ================================================================ */
-const remotes = new Map(); // id -> {group, bubble, tx,ty,tz, try_, lastSeen, name}
+const remotes = new Map(); // id -> {group, bubble, tx,ty,tz, try_, lastSeen, name, color, rick, hasRick, riding, trx,trz,trry}
 let channel = null, sbClient = null, connected = false;
+let everConnected = false, reconnectTries = 0, intentionalTeardown = false;
+let resolveConnect = null, rejectConnect = null, connectTimer = null;
 let lastPosSent = 0;
 const onlineEl = document.getElementById('onlineCount');
+const reconnEl = document.getElementById('reconn');
 
 function getRemote(id, name, color) {
   let r = remotes.get(id);
   if (!r) {
     const group = makeAvatar(color || '#888888', name || 'অতিথি');
     scene.add(group);
-    r = { group, bubble: group.userData.bubble, tx: 0, ty: 0.3, tz: 0, try_: 0, lastSeen: performance.now(), name: name || 'অতিথি' };
+    r = {
+      group, bubble: group.userData.bubble, tx: 0, ty: 0.3, tz: 0, try_: 0,
+      lastSeen: performance.now(), name: name || 'অতিথি', color: color || '#888888',
+      rick: null, hasRick: false, riding: false, trx: 0, trz: 0, trry: 0
+    };
     group.position.set(0, 0.3, 0);
     remotes.set(id, r);
   }
@@ -661,56 +1221,128 @@ function removeRemote(id) {
   const r = remotes.get(id);
   if (!r) return;
   scene.remove(r.group);
+  if (r.rick) scene.remove(r.rick);
   remotes.delete(id);
+}
+
+const seenChat = new Set(); // duplicate suppression: "senderId:ts"
+function noteChatSeen(key) {
+  if (seenChat.has(key)) return false;
+  seenChat.add(key);
+  if (seenChat.size > 300) { // trim oldest ~100
+    const it = seenChat.values();
+    for (let i = 0; i < 100; i++) seenChat.delete(it.next().value);
+  }
+  return true;
+}
+
+function buildChannel() {
+  channel = sbClient.channel(CHANNEL_NAME, {
+    config: {
+      broadcast: { self: false },
+      presence: { key: myId }
+    }
+  });
+
+  channel.on('broadcast', { event: 'pos' }, ({ payload }) => {
+    if (!payload || payload.id === myId) return;
+    const r = getRemote(payload.id, payload.name, payload.color);
+    r.riding = !!payload.riding;
+    // while riding, the avatar sits raised + slightly forward on the saddle
+    r.tx = payload.x + (payload.riding ? Math.sin(payload.ry) * 0.30 : 0);
+    r.ty = payload.riding ? 0.82 : payload.y;
+    r.tz = payload.z + (payload.riding ? Math.cos(payload.ry) * 0.30 : 0);
+    r.try_ = payload.ry;
+    r.hasRick = !!payload.hasRick;
+    r.trx = (payload.rx !== undefined ? payload.rx : payload.x);
+    r.trz = (payload.rz !== undefined ? payload.rz : payload.z);
+    r.trry = (payload.rry !== undefined ? payload.rry : payload.ry);
+  });
+
+  channel.on('broadcast', { event: 'chat' }, ({ payload }) => {
+    if (!payload) return;
+    if (!noteChatSeen(payload.id + ':' + payload.ts)) return; // duplicate — drop
+    addChatMessage(payload.name, payload.text, payload.id === myId);
+    const target = payload.id === myId ? myAvatar : (remotes.get(payload.id)?.group);
+    if (target) showBubble(target.userData.bubble, payload.text);
+  });
+
+  channel.on('broadcast', { event: 'emote' }, ({ payload }) => {
+    if (!payload || !payload.emoji) return;
+    const target = payload.from === myId ? myAvatar : (remotes.get(payload.from)?.group);
+    if (target) showEmote(target, payload.emoji);
+  });
+
+  channel.on('broadcast', { event: 'bell' }, ({ payload }) => {
+    if (!payload || payload.from === myId) return;
+    const r = remotes.get(payload.from);
+    if (r && r.group.position.distanceTo(player.pos) < 30) playBell(0.12); // softer with distance feel
+  });
+
+  channel.on('presence', { event: 'sync' }, () => {
+    const state = channel.presenceState();
+    onlineEl.textContent = 'অনলাইনে: ' + Object.keys(state).length + ' জন';
+    refreshPlayerList();
+  });
+  channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
+    for (const p of leftPresences || []) {
+      // presence entries carry our key as the presence key; meta holds nothing extra,
+      // so stale cleanup (below) is the reliable remover — but try key match too:
+      if (p.presence_ref && remotes.has(p.presence_ref)) removeRemote(p.presence_ref);
+    }
+  });
+
+  channel.subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      try { await channel.track({ name: myName, color: myColor, online_at: new Date().toISOString() }); } catch (e) { /* retry below handles drops */ }
+      connected = true; everConnected = true; reconnectTries = 0;
+      reconnEl.style.display = 'none';
+      if (resolveConnect) {
+        clearTimeout(connectTimer);
+        const res = resolveConnect; resolveConnect = rejectConnect = null; res();
+      }
+    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+      connected = false;
+      if (intentionalTeardown) return; // our own reconnect teardown — ignore
+      if (rejectConnect) {
+        clearTimeout(connectTimer);
+        const rej = rejectConnect; resolveConnect = rejectConnect = null; rej(new Error(status));
+      } else if (everConnected) {
+        scheduleReconnect();
+      }
+    }
+  });
+}
+
+function scheduleReconnect() {
+  if (reconnectTries >= 5) {
+    reconnEl.textContent = 'যুক্ত হতে পারছে না — পেজটা রিফ্রেশ করো';
+    reconnEl.style.display = 'block';
+    return;
+  }
+  reconnectTries++;
+  reconnEl.textContent = 'আবার যুক্ত হচ্ছে...';
+  reconnEl.style.display = 'block';
+  const wait = Math.min(1000 * Math.pow(2, reconnectTries - 1), 16000); // 1s,2s,4s,8s,16s
+  setTimeout(async () => {
+    intentionalTeardown = true;
+    try { await sbClient.removeChannel(channel); } catch (e) { /* already gone */ }
+    intentionalTeardown = false;
+    buildChannel();
+  }, wait);
 }
 
 function connect(name) {
   return new Promise((resolve, reject) => {
     if (typeof window.supabase === 'undefined') { reject(new Error('no-supabase')); return; }
-    sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-    channel = sbClient.channel(CHANNEL_NAME, {
-      config: {
-        broadcast: { self: false },
-        presence: { key: myId }
+    if (!sbClient) sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    resolveConnect = resolve; rejectConnect = reject;
+    connectTimer = setTimeout(() => {
+      if (rejectConnect) {
+        const rej = rejectConnect; resolveConnect = rejectConnect = null; rej(new Error('timeout'));
       }
-    });
-
-    channel.on('broadcast', { event: 'pos' }, ({ payload }) => {
-      if (!payload || payload.id === myId) return;
-      const r = getRemote(payload.id, payload.name, payload.color);
-      r.tx = payload.x; r.ty = payload.y; r.tz = payload.z; r.try_ = payload.ry;
-    });
-
-    channel.on('broadcast', { event: 'chat' }, ({ payload }) => {
-      if (!payload) return;
-      addChatMessage(payload.name, payload.text, payload.id === myId);
-      const target = payload.id === myId ? myAvatar : (remotes.get(payload.id)?.group);
-      if (target) showBubble(target.userData.bubble, payload.text);
-    });
-
-    channel.on('presence', { event: 'sync' }, () => {
-      const state = channel.presenceState();
-      onlineEl.textContent = 'অনলাইনে: ' + Object.keys(state).length + ' জন';
-    });
-    channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
-      for (const p of leftPresences || []) {
-        // presence entries carry our key as the presence key; meta holds nothing extra,
-        // so stale cleanup (below) is the reliable remover — but try key match too:
-        if (p.presence_ref && remotes.has(p.presence_ref)) removeRemote(p.presence_ref);
-      }
-    });
-
-    let settled = false;
-    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('timeout')); } }, 12000);
-    channel.subscribe(async (status) => {
-      if (status === 'SUBSCRIBED') {
-        await channel.track({ name, color: myColor, online_at: new Date().toISOString() });
-        connected = true;
-        if (!settled) { settled = true; clearTimeout(timer); resolve(); }
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-        if (!settled) { settled = true; clearTimeout(timer); reject(new Error(status)); }
-      }
-    });
+    }, 12000);
+    buildChannel();
   });
 }
 
@@ -719,7 +1351,15 @@ function sendPosition(now) {
   lastPosSent = now;
   channel.send({
     type: 'broadcast', event: 'pos',
-    payload: { id: myId, name: myName, color: myColor, x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2), ry: +player.ry.toFixed(3), moving: player.moving }
+    payload: {
+      id: myId, name: myName, color: myColor,
+      x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2),
+      ry: +player.ry.toFixed(3), moving: player.moving,
+      riding, hasRick: myRick.has,
+      rx: +(riding ? player.pos.x : myRick.parked.x).toFixed(2),
+      rz: +(riding ? player.pos.z : myRick.parked.z).toFixed(2),
+      rry: +(riding ? player.ry : myRick.ry).toFixed(3)
+    }
   });
 }
 
@@ -733,6 +1373,22 @@ function updateRemotes(dt) {
     r.group.position.z += (r.tz - r.group.position.z) * k;
     r.group.rotation.y = lerpAngle(r.group.rotation.y, r.try_, k);
     if (r.bubble.visible && now > r.bubble.userData.hideAt) r.bubble.visible = false;
+    // their rickshaw: under them while riding, parked at (trx,trz) otherwise
+    if (r.hasRick) {
+      if (!r.rick) {
+        r.rick = makeRickshaw(new THREE.Color(r.color).getHex());
+        r.rick.position.set(r.trx, 0.3, r.trz);
+        r.rick.rotation.y = r.trry;
+        scene.add(r.rick);
+      }
+      r.rick.visible = true;
+      r.rick.position.x += (r.trx - r.rick.position.x) * k;
+      r.rick.position.z += (r.trz - r.rick.position.z) * k;
+      r.rick.position.y = 0.3;
+      r.rick.rotation.y = lerpAngle(r.rick.rotation.y, r.trry, k);
+    } else if (r.rick) {
+      r.rick.visible = false;
+    }
   }
   if (myAvatar.userData.bubble.visible && now > myAvatar.userData.bubble.userData.hideAt) {
     myAvatar.userData.bubble.visible = false;
@@ -792,23 +1448,36 @@ function updateCamera(dt) {
     camera.lookAt(0, 1.5, 0);
     return;
   }
-  const dist = 8.5;
+  const dist = riding ? 10.5 : 8.5; // sit a bit higher/farther back on the rickshaw
   const cx = player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
   const cz = player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
-  const cy = player.pos.y + Math.sin(camPitch) * dist + 1.4;
+  const cy = player.pos.y + Math.sin(camPitch) * dist + (riding ? 1.9 : 1.4);
   const k = 1 - Math.exp(-14 * dt);
   camera.position.x += (cx - camera.position.x) * k;
   camera.position.y += (cy - camera.position.y) * k;
   camera.position.z += (cz - camera.position.z) * k;
-  camTarget.set(player.pos.x, player.pos.y + 1.7, player.pos.z);
+  camTarget.set(player.pos.x, player.pos.y + (riding ? 2.1 : 1.7), player.pos.z);
   camera.lookAt(camTarget);
 }
 
 const clock = new THREE.Clock();
+let mmAcc = 0, rideUiAcc = 0;                 // throttles for minimap + ride button
+let fpsAcc = 0, fpsFrames = 0, fpsStep = 0;   // FPS guard state
+const PR_STEPS = [1.5, 1.25, 1.0];
 function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
   const now = performance.now();
+  // FPS guard: sustained <24fps steps the pixel ratio down (silent)
+  if (dt > 0) { fpsAcc += dt; fpsFrames++; }
+  if (fpsAcc >= 5) {
+    const avg = fpsFrames / fpsAcc;
+    fpsAcc = 0; fpsFrames = 0;
+    if (avg < 24 && fpsStep < 2) {
+      fpsStep++;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR_STEPS[fpsStep]));
+    }
+  }
   if (started) {
     updatePlayer(dt);
     sendPosition(now);
@@ -817,6 +1486,14 @@ function loop() {
     myAvatar.rotation.y += dt * 0.4;
   }
   updateRemotes(dt);
+  updateTraffic(dt);
+  updateNPCs(dt);
+  updateClouds(dt);
+  updateAvatarFx(now);
+  rideUiAcc += dt;
+  if (started && rideUiAcc > 0.15) { rideUiAcc = 0; updateRideUi(); }
+  mmAcc += dt;
+  if (started && mmAcc > 0.2) { mmAcc = 0; drawMinimap(); } // ~5 Hz
   updateCamera(dt);
   renderer.render(scene, camera);
 }
@@ -836,7 +1513,8 @@ const guestName = 'অতিথি-' + Math.floor(100 + Math.random() * 900);
 nameInput.value = localStorage.getItem('dw-name') || '';
 nameInput.placeholder = guestName;
 
-async function startGame() {
+async function startGame(withRick = false) {
+  ensureAudio(); // unlock WebAudio on this user gesture
   myName = (nameInput.value.trim() || guestName).slice(0, 20);
   localStorage.setItem('dw-name', myName);
   // rebuild my name sprite with the real name
@@ -845,6 +1523,7 @@ async function startGame() {
   myAvatar.add(makeNameSprite(myName, '#ffffff'));
 
   startBtn.disabled = true;
+  document.getElementById('startRickBtn').disabled = true;
   connError.style.display = 'none';
   retryBtn.style.display = 'none';
   connStatus.innerHTML = '<span class="spinner"></span>সার্ভারে যুক্ত হচ্ছে...';
@@ -853,18 +1532,191 @@ async function startGame() {
     started = true;
     document.body.classList.add('playing');
     startOverlay.classList.add('hidden');
+    if (withRick) { summonRickshaw(); toast('রিকশা এসেছে! 🛺'); }
     addChatMessage('ঢাকা ওয়ার্ল্ড', myName + ' এসেছে! 🎉', false);
   } catch (err) {
     startBtn.disabled = false;
+    document.getElementById('startRickBtn').disabled = false;
     connStatus.textContent = '';
     connError.textContent = 'সার্ভারে যুক্ত হতে পারিনি, আবার চেষ্টা করো। (ইন্টারনেট সংযোগটা দেখো)';
     connError.style.display = 'block';
     retryBtn.style.display = 'block';
   }
 }
-startBtn.addEventListener('click', startGame);
-retryBtn.addEventListener('click', startGame);
-nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+startBtn.addEventListener('click', () => startGame(false));
+document.getElementById('startRickBtn').addEventListener('click', () => startGame(true));
+retryBtn.addEventListener('click', () => startGame(false));
+nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') startGame(false); });
+
+/* --- avatar color picker (start card) --- */
+const swatchBox = document.getElementById('swatches');
+for (const c of PALETTE.slice(0, 6)) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.style.background = c;
+  b.title = 'রঙ বেছে নাও';
+  if (c === myColor) b.classList.add('sel');
+  b.addEventListener('click', () => {
+    myColor = c;
+    localStorage.setItem('dw-color', c);
+    swatchBox.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+    if (myAvatar.userData.bodyMat) myAvatar.userData.bodyMat.color.set(c);
+    if (myRick.group && myRick.group.userData.bodyMat) myRick.group.userData.bodyMat.color.set(c);
+  });
+  swatchBox.appendChild(b);
+}
+
+/* --- toast --- */
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+/* --- share / invite --- */
+document.getElementById('shareBtn').addEventListener('click', async () => {
+  const url = 'https://mamun-q.github.io/dhaka-world/';
+  if (navigator.share) {
+    try { await navigator.share({ title: 'ঢাকা ওয়ার্ল্ড', text: 'ঢাকা ওয়ার্ল্ডে এসো! একসাথে ঘুরি আর আড্ডা দিই 🏙️', url }); } catch (e) { /* user cancelled */ }
+  } else {
+    try { await navigator.clipboard.writeText(url); toast('লিংক কপি হয়েছে ✓'); }
+    catch (e) { toast('লিংক: ' + url); }
+  }
+});
+
+/* --- rickshaw buttons --- */
+const rideBtn = document.getElementById('rideBtn');
+const callRickBtn = document.getElementById('callRickBtn');
+callRickBtn.addEventListener('click', () => {
+  if (!started) return;
+  if (riding) { toast('আগে রিকশা থেকে নামো'); return; }
+  if (myRick.has && player.pos.distanceTo(myRick.parked) < 30) { toast('রিকশা কাছেই আছে 🛺'); return; }
+  summonRickshaw();
+  toast('রিকশা এসেছে! 🛺');
+});
+rideBtn.addEventListener('click', () => {
+  if (!started) return;
+  if (riding) dismountRickshaw(); else mountRickshaw();
+});
+// context-button refresh, called (throttled) from the main loop
+function updateRideUi() {
+  if (!started) { rideBtn.style.display = 'none'; return; }
+  callRickBtn.style.display = riding ? 'none' : '';
+  if (riding) { rideBtn.textContent = 'নামো'; rideBtn.style.display = 'block'; }
+  else if (myRick.has && player.pos.distanceTo(myRick.parked) < 3.2) {
+    rideBtn.textContent = 'রিকশায় ওঠো'; rideBtn.style.display = 'block';
+  } else rideBtn.style.display = 'none';
+}
+
+/* --- bell button (and B key) --- */
+let lastBell = 0;
+function ringBell() {
+  if (!started) return;
+  const now = performance.now();
+  if (now - lastBell < 800) return;
+  lastBell = now;
+  ensureAudio();
+  playBell(riding ? 0.3 : 0.18);
+  if (connected && channel) channel.send({ type: 'broadcast', event: 'bell', payload: { from: myId } });
+}
+document.getElementById('bellBtn').addEventListener('click', ringBell);
+
+/* --- emote bar --- */
+let lastEmote = 0;
+document.querySelectorAll('#emoteBar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!started) return;
+    const now = performance.now();
+    if (now - lastEmote < 1200) return; // gentle rate limit
+    lastEmote = now;
+    const emoji = btn.dataset.emote;
+    showEmote(myAvatar, emoji);
+    if (connected && channel) channel.send({ type: 'broadcast', event: 'emote', payload: { from: myId, emoji } });
+  });
+});
+
+/* --- player list panel --- */
+const playerListEl = document.getElementById('playerList');
+const playerNamesEl = document.getElementById('playerNames');
+function refreshPlayerList() {
+  if (!playerNamesEl) return;
+  const names = [myName ? myName + ' (তুমি)' : 'তুমি'];
+  if (channel) {
+    try {
+      const st = channel.presenceState();
+      for (const key of Object.keys(st)) {
+        if (key === myId) continue;
+        const meta = st[key] && st[key][0];
+        if (meta && meta.name) names.push(meta.name);
+      }
+    } catch (e) { /* channel not ready */ }
+  }
+  playerNamesEl.innerHTML = '';
+  for (const n of names) {
+    const d = document.createElement('div');
+    d.textContent = '🟢 ' + n;
+    playerNamesEl.appendChild(d);
+  }
+}
+onlineEl.addEventListener('click', () => {
+  refreshPlayerList();
+  playerListEl.classList.toggle('open');
+});
+
+/* ================================================================
+   MINIMAP — schematic roads + park, players as dots
+   ================================================================ */
+const mmCanvas = document.getElementById('minimap');
+const mmCtx = mmCanvas.getContext('2d');
+let mmState = 0; // 0 normal, 1 big, 2 hidden
+mmCanvas.addEventListener('click', () => {
+  mmState = (mmState + 1) % 3;
+  mmCanvas.classList.toggle('big', mmState === 1);
+  mmCanvas.classList.toggle('hiddenMap', mmState === 2);
+});
+function drawMinimap() {
+  const S = 220, k = S / 240, cx = S / 2;
+  const X = v => cx + v * k, Y = v => cx + v * k;
+  mmCtx.fillStyle = '#274434'; mmCtx.fillRect(0, 0, S, S);
+  mmCtx.fillStyle = '#3f7d3a'; // park
+  mmCtx.fillRect(X(-21.5), Y(-21.5), 43 * k, 43 * k);
+  mmCtx.fillStyle = '#454b51'; // roads
+  for (const c of ROAD_LINES) {
+    mmCtx.fillRect(X(c - 6.5), 0, 13 * k, S);
+    mmCtx.fillRect(0, Y(c - 6.5), S, 13 * k);
+  }
+  mmCtx.fillStyle = '#bfb49e'; // plaza
+  mmCtx.beginPath(); mmCtx.arc(X(0), Y(0), 6.5 * k, 0, 7); mmCtx.fill();
+  // rickshaws as tiny squares (remotes first, mine last)
+  for (const r of remotes.values()) {
+    if (!r.hasRick || !r.rick) continue;
+    mmCtx.fillStyle = r.color;
+    mmCtx.fillRect(X(r.rick.position.x) - 3, Y(r.rick.position.z) - 3, 6, 6);
+  }
+  if (myRick.has && myRick.group && myRick.group.visible) {
+    mmCtx.fillStyle = '#ffffff';
+    mmCtx.fillRect(X(myRick.group.position.x) - 3, Y(myRick.group.position.z) - 3, 6, 6);
+  }
+  // other players as colored dots
+  for (const r of remotes.values()) {
+    mmCtx.fillStyle = r.color;
+    mmCtx.beginPath(); mmCtx.arc(X(r.group.position.x), Y(r.group.position.z), 4, 0, 7); mmCtx.fill();
+  }
+  // me: white dot + facing tick
+  const mx = X(player.pos.x), my = Y(player.pos.z);
+  mmCtx.strokeStyle = '#ffffff'; mmCtx.lineWidth = 2;
+  mmCtx.beginPath();
+  mmCtx.moveTo(mx, my);
+  mmCtx.lineTo(mx + Math.sin(player.ry) * 10, my + Math.cos(player.ry) * 10);
+  mmCtx.stroke();
+  mmCtx.fillStyle = '#ffffff';
+  mmCtx.beginPath(); mmCtx.arc(mx, my, 4.5, 0, 7); mmCtx.fill();
+  mmCtx.strokeStyle = '#17301d'; mmCtx.lineWidth = 1.5;
+  mmCtx.beginPath(); mmCtx.arc(mx, my, 4.5, 0, 7); mmCtx.stroke();
+}
 
 // The world itself is ready immediately — stop the initial "connecting" text
 connStatus.textContent = '';
