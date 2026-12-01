@@ -18,8 +18,29 @@
   #hud .title { font-size:19px; font-weight:700; text-shadow:0 1px 3px rgba(0,0,0,.5); }
   #hud .right { display:flex; align-items:center; gap:8px; pointer-events:auto; }
   #onlineCount { background:rgba(0,0,0,.45); padding:4px 10px; border-radius:20px; font-size:13px; }
-  #helpBtn { width:34px; height:34px; border-radius:50%; border:none; background:rgba(0,0,0,.45);
+  #helpBtn, #soundBtn { width:34px; height:34px; border-radius:50%; border:none; background:rgba(0,0,0,.45);
     color:#fff; font-size:17px; font-weight:700; cursor:pointer; }
+  #soundBtn { font-size:15px; }
+  /* ---------- v3: zone label ---------- */
+  #zoneToast { position:fixed; top:calc(58px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+    z-index:9; background:rgba(8,20,32,.78); color:#fff; font-size:16px; font-weight:700;
+    padding:7px 18px; border-radius:20px; opacity:0; pointer-events:none; transition:opacity .45s;
+    white-space:nowrap; box-shadow:0 3px 10px rgba(0,0,0,.3); }
+  #zoneToast.show { opacity:1; }
+  /* ---------- v3: landscape-only overlay (phones held upright) ---------- */
+  #rotateOverlay { position:fixed; inset:0; z-index:100; background:rgba(6,14,22,.97); color:#fff;
+    display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px;
+    text-align:center; padding:24px; }
+  #rotateOverlay.show { display:flex; }
+  #rotateOverlay .phone { width:52px; height:92px; border:4px solid #fff; border-radius:12px;
+    position:relative; animation:tiltSide 1.9s ease-in-out infinite; }
+  #rotateOverlay .phone::before { content:''; position:absolute; left:50%; top:6px;
+    transform:translateX(-50%); width:16px; height:4px; border-radius:2px; background:#fff; }
+  #rotateOverlay .phone::after { content:''; position:absolute; left:8px; right:8px; top:18px;
+    bottom:8px; border-radius:6px; background:rgba(255,255,255,.14); }
+  @keyframes tiltSide { 0%, 30% { transform:rotate(0deg); } 70%, 100% { transform:rotate(90deg); } }
+  #rotateOverlay h2 { font-size:25px; }
+  #rotateOverlay p { font-size:15.5px; color:#b8c9d9; }
 
   /* ---------- Chat ---------- */
   #chatPanel { position:fixed; left:8px; bottom:196px; z-index:6; width:min(64vw,320px);
@@ -124,6 +145,40 @@
     font-weight:700; font-family:inherit; background:#fff; color:#1e7a46; cursor:pointer; margin-top:10px; }
   .ghostbtn:active { transform:scale(.98); }
   .ghostbtn:disabled { opacity:.6; }
+  /* ---------- v3: phone-landscape fit (short screens) ---------- */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .overlay { padding:8px; }
+    .card { padding:14px 18px; width:min(94vw, 430px); max-height:calc(100vh - 14px); overflow-y:auto; }
+    .card h1 { font-size:22px; }
+    .card .sub { font-size:13px; margin-bottom:10px; }
+    .card label { margin-bottom:4px; font-size:13px; }
+    #nameInput { padding:9px 12px; margin-bottom:9px; font-size:16px; }
+    .swatches { margin:0 0 9px; }
+    .swatches button { width:28px; height:28px; }
+    .bigbtn { padding:10px; font-size:16px; }
+    .ghostbtn { padding:9px; font-size:15px; margin-top:8px; }
+    .hintline { font-size:12px; margin-top:8px; }
+    #connStatus { margin-top:8px; min-height:0; }
+    #hud .title { font-size:15px; }
+    #sideBtns { flex-direction:row; top:calc(46px + env(safe-area-inset-top)); gap:6px; }
+    .pill { padding:6px 10px; font-size:12.5px; }
+    #minimap { width:80px; height:80px; top:calc(84px + env(safe-area-inset-top)); }
+    #minimap.big { width:130px; height:130px; }
+    #joystick { width:96px; height:96px; bottom:54px; left:10px; }
+    #joyKnob { width:44px; height:44px; }
+    #jumpBtn { width:56px; height:56px; bottom:60px; right:12px; font-size:13px; }
+    #rideBtn { bottom:126px; right:12px; padding:9px 13px; font-size:13.5px; }
+    #bellBtn { width:46px; height:46px; bottom:176px; right:15px; font-size:19px; }
+    #chatPanel { bottom:142px; width:min(46vw, 300px); }
+    #chatPanel .msg { font-size:12.5px; padding:3px 7px; }
+    #emoteBar { bottom:calc(58px + env(safe-area-inset-bottom)); }
+    #emoteBar button { width:36px; height:36px; font-size:17px; }
+    #toast { bottom:calc(104px + env(safe-area-inset-bottom)); }
+    #zoneToast { top:calc(46px + env(safe-area-inset-top)); font-size:14px; padding:5px 14px; }
+    #playerList { top:calc(46px + env(safe-area-inset-top)); }
+    #reconn { top:calc(44px + env(safe-area-inset-top)); }
+  }
+
 </style>
 </head>
 <body>
@@ -134,9 +189,12 @@
   <div class="title">🏙️ ঢাকা ওয়ার্ল্ড</div>
   <div class="right">
     <div id="onlineCount">অনলাইনে: – জন</div>
+    <button id="soundBtn" title="শব্দ চালু/বন্ধ">🔇</button>
     <button id="helpBtn" title="সাহায্য">?</button>
   </div>
 </div>
+
+<div id="zoneToast"></div>
 
 <div id="reconn">আবার যুক্ত হচ্ছে...</div>
 
@@ -147,6 +205,7 @@
 <div id="sideBtns">
   <button id="shareBtn" class="pill accent">📣 বন্ধুদের ডাকো</button>
   <button id="callRickBtn" class="pill">🛺 রিকশা ডাকো</button>
+  <button id="duskBtn" class="pill">🌇 সন্ধ্যা</button>
 </div>
 
 <!-- Minimap -->
@@ -191,6 +250,13 @@
   </div>
 </div>
 
+<!-- Landscape-only overlay (phones held upright) -->
+<div id="rotateOverlay">
+  <div class="phone"></div>
+  <h2>ফোনটা আড়ে করে ধরো</h2>
+  <p>এই গেম শুধু আড়ে স্ক্রিনে খেলা যায়</p>
+</div>
+
 <!-- Help overlay -->
 <div id="helpOverlay" class="overlay hidden">
   <div class="card">
@@ -200,7 +266,9 @@
       💻 <b>কম্পিউটার:</b> W A S D বা অ্যারো কি দিয়ে হাঁটো, মাউস টেনে ক্যামেরা ঘোরাও, Space চাপে লাফ, B চাপে বেল।<br>
       🛺 <b>রিকশা:</b> "রিকশা ডাকো" চাপলে তোমার রঙের রিকশা পাশে আসবে — কাছে গিয়ে "রিকশায় ওঠো" চাপলেই দ্বিগুণ গতিতে ঘুরতে পারবে! 🔔 বেল বাজিয়ে সবাইকে শোনাও।<br>
       💬 নিচের বাক্সে লিখে সবার সাথে আড্ডা দাও — তোমার কথা মাথার ওপরেও ভাসবে! ইমোজি বাটনে ভাব প্রকাশ করো।<br>
-      🗺️ ডান পাশের ম্যাপে সবাইকে দেখা যায় — ম্যাপে ট্যাপ করলে বড়/লুকানো যায়। "অনলাইনে" লেখায় ট্যাপ করলে কে কে আছে দেখা যাবে।
+      🗺️ ডান পাশের ম্যাপে সবাইকে দেখা যায় — ম্যাপে ট্যাপ করলে বড়/লুকানো যায়। "অনলাইনে" লেখায় ট্যাপ করলে কে কে আছে দেখা যাবে।<br>
+      🌇 <b>সন্ধ্যা</b> বোতামে গোধূলি মোড, 🔊 বোতামে শহরের শব্দ (শুরুতে বন্ধ থাকে)।<br>
+      📱 ফোনে খেলতে হলে ফোনটা <b>আড়ে (landscape)</b> করে ধরো।
     </div>
     <button id="helpClose" class="bigbtn" style="margin-top:16px;">বুঝেছি</button>
   </div>
@@ -217,7 +285,7 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   ঢাকা ওয়ার্ল্ড (Dhaka World) v2
+   ঢাকা ওয়ার্ল্ড (Dhaka World) v3
    - Three.js (vendored) for the 3D world
    - Supabase Realtime (MeetBook project) for multiplayer + chat
    - Channel: 'dhaka-world-main' — Presence = roster,
@@ -365,6 +433,40 @@ const FACADE_COLORS = ['#d9a05b', '#b7c9d6', '#e0b7a4', '#a8c3a0', '#d6c26e', '#
 const facadeMats = FACADE_COLORS.map(col =>
   new THREE.MeshLambertMaterial({ map: buildingTexture(col) }));
 
+/* Dusk companion for each facade: black texture with ONLY the window grid
+   lit warm — used as emissiveMap so windows glow at dusk (same 4x8 grid
+   coordinates as buildingTexture, so the lit windows align). */
+function facadeEmissiveTexture() {
+  return canvasTexture(128, 256, (g, w, h) => {
+    g.fillStyle = '#000000'; g.fillRect(0, 0, w, h);
+    const cols = 4, rows = 8, cw = w / cols, ch = h / rows;
+    for (let x = 0; x < cols; x++) for (let y = 0; y < rows; y++) {
+      const r = Math.random();
+      if (r < 0.5) g.fillStyle = 'rgba(255,196,96,1)';        // warm lit window
+      else if (r < 0.68) g.fillStyle = 'rgba(255,214,150,0.55)'; // dimmer room
+      else continue;
+      g.fillRect(x * cw + 6, y * ch + 7, cw - 12, ch - 13);
+    }
+  });
+}
+const facadeEmisTex = FACADE_COLORS.map(() => facadeEmissiveTexture());
+const wallMats = []; // every cloned building wall material (for dusk emissive)
+/* Shared unit box + AC-unit material for facade dressing (AC units, balconies) */
+const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+const acTex = canvasTexture(64, 64, (g, w, h) => {
+  g.fillStyle = '#b0bec5'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#607d8b'; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6);
+  g.fillStyle = '#546e7a';
+  g.beginPath(); g.arc(w / 2, h / 2, 17, 0, 7); g.fill();
+  g.strokeStyle = '#37474f'; g.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3;
+    g.beginPath(); g.moveTo(w / 2, h / 2);
+    g.lineTo(w / 2 + Math.cos(a) * 15, h / 2 + Math.sin(a) * 15); g.stroke();
+  }
+});
+const acMat = new THREE.MeshLambertMaterial({ map: acTex });
+
 const SHOP_SIGNS = [
   ['চায়ের দোকান', '#b33939'], ['ফুচকা মামা', '#1e7a46'], ['রিকশা গ্যারেজ', '#205a9e'],
   ['বইঘর', '#6d3ba3'], ['মিষ্টি ঘর', '#c2185b'], ['কফি হাউস', '#5d4037']
@@ -378,10 +480,18 @@ function addBuilding(cx, cz, w, d, h) {
     mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
       [concreteMat, concreteMat, roofMat, roofMat, concreteMat, concreteMat]);
   } else {
-    const wall = pick(facadeMats).clone();
-    wall.map = wall.map.clone();
+    const fi = Math.floor(Math.random() * facadeMats.length);
+    const wall = facadeMats[fi].clone();
+    wall.map = facadeMats[fi].map.clone();
     wall.map.repeat.set(Math.max(1, Math.round(w / 7)), Math.max(1, Math.round(h / 7)));
     wall.map.needsUpdate = true;
+    // dusk: windows glow via the aligned emissive companion texture
+    wall.emissiveMap = facadeEmisTex[fi].clone();
+    wall.emissiveMap.repeat.copy(wall.map.repeat);
+    wall.emissiveMap.needsUpdate = true;
+    wall.emissive = new THREE.Color(0xffb45e);
+    wall.emissiveIntensity = 0;
+    wallMats.push(wall);
     mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
       [wall, wall, roofMat, roofMat, wall, wall]);
   }
@@ -403,6 +513,35 @@ function addBuilding(cx, cz, w, d, h) {
     tank.position.set(cx + rand(-w / 4, w / 4), h + 0.3 + 0.8, cz + rand(-d / 4, d / 4));
     scene.add(tank);
   }
+  if (!construction) {
+    // AC outdoor units on a side face (~30% of finished buildings)
+    if (Math.random() < 0.3) {
+      const n = Math.random() < 0.4 ? 2 : 1;
+      const face = Math.floor(rand(0, 4)); // 0:+x 1:-x 2:+z 3:-z
+      for (let i = 0; i < n; i++) {
+        const ac = new THREE.Mesh(unitBoxGeo, acMat);
+        const along = rand(-0.28, 0.28), ay = rand(3, Math.max(3.4, h - 1.2)) + i * 1.6;
+        if (face === 0) { ac.scale.set(0.26, 0.55, 0.8); ac.position.set(cx + w / 2 + 0.13, Math.min(ay, h - 0.4), cz + along * d); }
+        else if (face === 1) { ac.scale.set(0.26, 0.55, 0.8); ac.position.set(cx - w / 2 - 0.13, Math.min(ay, h - 0.4), cz + along * d); }
+        else if (face === 2) { ac.scale.set(0.8, 0.55, 0.26); ac.position.set(cx + along * w, Math.min(ay, h - 0.4), cz + d / 2 + 0.13); }
+        else { ac.scale.set(0.8, 0.55, 0.26); ac.position.set(cx + along * w, Math.min(ay, h - 0.4), cz - d / 2 - 0.13); }
+        scene.add(ac);
+      }
+    }
+    // balcony ledges on the front/back face (~30%)
+    if (Math.random() < 0.3) {
+      const dirZ = Math.random() < 0.5 ? 1 : -1;
+      const n = 2 + Math.floor(rand(0, 2));
+      for (let i = 0; i < n; i++) {
+        const by = 3.4 + i * 2.9;
+        if (by > h - 0.6) break;
+        const ledge = new THREE.Mesh(unitBoxGeo, concreteMat);
+        ledge.scale.set(w * 0.32, 0.12, 0.55);
+        ledge.position.set(cx + rand(-w / 5, w / 5), by, cz + dirZ * (d / 2 + 0.27));
+        scene.add(ledge);
+      }
+    }
+  }
   return mesh;
 }
 
@@ -412,17 +551,47 @@ function addShopFront(b, w, h, d, blockCx, blockCz) {
   const [text, bg] = SHOP_SIGNS[shopIdx++];
   // face toward the block centre's nearest edge = toward world centre line of the block
   const dirZ = blockCz >= 0 ? -1 : 1; // face the road on the inner side, roughly
+  const tex = signTexture(text, bg);
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(Math.min(w * 0.9, 9), 1.7),
-    new THREE.MeshBasicMaterial({ map: signTexture(text, bg) }));
+    new THREE.MeshBasicMaterial({ map: tex }));
   sign.position.set(b.position.x, 3.4, b.position.z + dirZ * (d / 2 + 0.06));
   if (dirZ < 0) sign.rotation.y = Math.PI;
   scene.add(sign);
+  // hanging signboard, perpendicular to the facade so it reads along the street
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.15),
+    new THREE.MeshLambertMaterial({ color: 0x37474f }));
+  arm.position.set(b.position.x + w / 2 - 0.7, 3.85, b.position.z + dirZ * (d / 2 + 0.55));
+  scene.add(arm);
+  const hang = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.85),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  hang.position.set(b.position.x + w / 2 - 0.7, 3.3, b.position.z + dirZ * (d / 2 + 1.05));
+  hang.rotation.y = Math.PI / 2;
+  scene.add(hang);
   const awning = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.95, 10), 0.12, 1.8),
     new THREE.MeshLambertMaterial({ color: bg }));
   awning.position.set(b.position.x, 2.6, b.position.z + dirZ * (d / 2 + 0.9));
   awning.rotation.x = dirZ * 0.25;
   scene.add(awning);
+}
+
+/* Landmark plots (v3) — kept free of random buildings; the landmark
+   builders further down fill them in. */
+const LANDMARKS = {
+  mosque: { x: -56, z: 0 },
+  school: { x: 56, z: 0 },
+  bazaar: { x0: 45.5, x1: 70.5, z: -56 } // stall row along z=-56
+};
+const RESERVED = [
+  { minX: -66, maxX: -46, minZ: -9, maxZ: 9 },     // mosque plot
+  { minX: 45, maxX: 67, minZ: -9, maxZ: 9 },       // school plot
+  { minX: 43, maxX: 73, minZ: -60, maxZ: -52 }     // kachabazar plot
+];
+function hitsReserved(cx, cz, w, d) {
+  for (const r of RESERVED) {
+    if (cx - w / 2 < r.maxX && cx + w / 2 > r.minX && cz - d / 2 < r.maxZ && cz + d / 2 > r.minZ) return true;
+  }
+  return false;
 }
 
 // Build every block except the centre one (park)
@@ -443,6 +612,7 @@ for (let i = 0; i < STRIPS.length; i++) for (let j = 0; j < STRIPS.length; j++) 
     const cz = z0 + cellD * (bIdx + 0.5) + rand(-1.5, 1.5);
     const w = rand(9, Math.min(15, cellW - 5)), d = rand(9, Math.min(15, cellD - 5));
     const h = rand(8, 30);
+    if (hitsReserved(cx, cz, w, d)) continue; // landmark plot — keep it free
     const b = addBuilding(cx, cz, w, d, h);
     if (Math.random() < 0.35) addShopFront(b, w, h, d, bcx, bcz);
   }
@@ -498,6 +668,17 @@ const lampPoleGeo = new THREE.CylinderGeometry(0.07, 0.09, 4.6, 6);
 const lampPoleMat = new THREE.MeshLambertMaterial({ color: 0x37474f });
 const lampHeadGeo = new THREE.SphereGeometry(0.28, 8, 8);
 const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+/* Shared additive glow sprite material — lamps + headlights at dusk.
+   One material, so one opacity update drives every glow in the scene. */
+const glowTex = canvasTexture(128, 128, (g, w, h) => {
+  const grad = g.createRadialGradient(64, 64, 2, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(255,225,160,1)');
+  grad.addColorStop(0.35, 'rgba(255,190,90,0.45)');
+  grad.addColorStop(1, 'rgba(255,170,60,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+});
+const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffca7a, blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false });
+const lampGlowPts = [];
 for (const c of ROAD_LINES) for (let p = -100; p <= 100; p += 40) {
   for (const off of [-7.6, 7.6]) {
     const g = new THREE.Group();
@@ -505,34 +686,88 @@ for (const c of ROAD_LINES) for (let p = -100; p <= 100; p += 40) {
     const head = new THREE.Mesh(lampHeadGeo, lampHeadMat); head.position.y = 4.7; g.add(head);
     g.position.set(c + off, 0, p + (off > 0 ? 20 : 0));
     scene.add(g);
+    lampGlowPts.push([c + off, 4.7, p + (off > 0 ? 20 : 0)]);
   }
+}
+for (const [gx, gy, gz] of lampGlowPts) {
+  const sp = new THREE.Sprite(glowMat);
+  sp.position.set(gx, gy, gz); sp.scale.set(3.0, 3.0, 1);
+  scene.add(sp);
 }
 
 /* ---- Decorative rickshaws (simple box/cylinder builds) ---- */
+/* Rickshaw-art: bright floral pattern for the canopy, and a back panel
+   with the same flowers around a big "ঢাকা". */
+const rickshawPatternTex = canvasTexture(256, 256, (g, w, h) => {
+  g.fillStyle = '#0e7a5f'; g.fillRect(0, 0, w, h);
+  const cols = ['#ffd54f', '#ff6f91', '#ffffff', '#ff9800', '#80deea'];
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * w, y = Math.random() * h, r = rand(9, 17), c = pick(cols);
+    g.fillStyle = c;
+    for (let p = 0; p < 5; p++) {
+      const a = p * Math.PI * 2 / 5;
+      g.beginPath(); g.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.45, 0, 7); g.fill();
+    }
+    g.fillStyle = '#c21807'; g.beginPath(); g.arc(x, y, r * 0.3, 0, 7); g.fill();
+  }
+  g.strokeStyle = '#ffd54f'; g.lineWidth = 7; g.strokeRect(5, 5, w - 10, h - 10);
+});
+const rickshawBackTex = canvasTexture(512, 256, (g, w, h) => {
+  g.fillStyle = '#b71c1c'; g.fillRect(0, 0, w, h);
+  const cols = ['#ffd54f', '#69f0ae', '#ffffff', '#ff9800'];
+  for (const [x, y] of [[52, 48], [460, 48], [52, 208], [460, 208], [256, 34], [256, 224]]) {
+    g.fillStyle = pick(cols);
+    for (let p = 0; p < 6; p++) {
+      const a = p * Math.PI / 3;
+      g.beginPath(); g.arc(x + Math.cos(a) * 15, y + Math.sin(a) * 15, 10, 0, 7); g.fill();
+    }
+    g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+  }
+  g.strokeStyle = '#ffd54f'; g.lineWidth = 9; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '700 118px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+  g.fillText('ঢাকা', w / 2, h / 2 + 6);
+});
+const rickshawCanopyMat = new THREE.MeshLambertMaterial({ map: rickshawPatternTex });
+const rickshawBackMat = new THREE.MeshLambertMaterial({ map: rickshawBackTex });
+
 function makeRickshaw(bodyColor) {
   const g = new THREE.Group();
   const body = new THREE.MeshLambertMaterial({ color: bodyColor });
   const dark = new THREE.MeshLambertMaterial({ color: 0x263238 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.14, 0.62), body);
   seat.position.set(0, 0.78, -0.15); g.add(seat);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.12), body);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 0.12), rickshawBackMat);
   back.position.set(0, 1.05, -0.48); g.add(back);
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 1.0),
-    new THREE.MeshLambertMaterial({ color: 0xf5f0dc }));
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.09, 1.0), rickshawCanopyMat);
   canopy.position.set(0, 1.62, -0.2); canopy.rotation.x = 0.12; g.add(canopy);
+  const wheels = [];
   const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.07, 14); wheelGeo.rotateZ(Math.PI / 2);
   for (const wx of [-0.58, 0.58]) {
     const wheel = new THREE.Mesh(wheelGeo, dark); wheel.position.set(wx, 0.42, -0.15); g.add(wheel);
+    wheels.push({ m: wheel, r: 0.42 });
   }
   const frontGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.06, 14); frontGeo.rotateZ(Math.PI / 2);
   const front = new THREE.Mesh(frontGeo, dark); front.position.set(0, 0.34, 0.78); g.add(front);
+  wheels.push({ m: front, r: 0.34 });
   const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 6), dark);
   bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.02, 0.62); g.add(bar);
   const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), dark);
   saddle.position.set(0, 0.95, 0.28); g.add(saddle);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 1.0), body);
   frame.position.set(0, 0.55, 0.3); frame.rotation.x = 0.25; g.add(frame);
+  // pedal crank between saddle and front wheel — spins while riding
+  const crank = new THREE.Group();
+  const axleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.4, 6); axleGeo.rotateZ(Math.PI / 2);
+  crank.add(new THREE.Mesh(axleGeo, dark));
+  const pedalGeo = new THREE.BoxGeometry(0.05, 0.2, 0.09);
+  const p1 = new THREE.Mesh(pedalGeo, dark); p1.position.set(0.2, 0.13, 0); crank.add(p1);
+  const p2 = new THREE.Mesh(pedalGeo, dark); p2.position.set(-0.2, -0.13, 0); crank.add(p2);
+  crank.position.set(0, 0.42, 0.34);
+  g.add(crank);
   g.userData.bodyMat = body; // so player rickshaws can be recolored
+  g.userData.wheels = wheels;
+  g.userData.crank = crank;
   return g;
 }
 for (const [rx, rz, ry, col] of [
@@ -700,6 +935,248 @@ function updateClouds(dt) {
 }
 
 /* ================================================================
+   STREET DRESSING (v3) — zebra crossings, speed breakers, electric
+   poles + sagging wires, festoon bunting, poster wall, manholes,
+   puddles. All static, local only.
+   ================================================================ */
+{ // Zebra crossings at the four ±28 intersections
+  const zebraTex = canvasTexture(256, 64, (g, w, h) => {
+    g.fillStyle = '#34383c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(245,245,240,0.92)';
+    for (let i = 0; i < 5; i++) g.fillRect(14 + i * 50, 0, 26, h); // stripes along the crossing
+  });
+  const zebraMat = new THREE.MeshLambertMaterial({ map: zebraTex });
+  const geoZ = new THREE.PlaneGeometry(12.6, 3.4); geoZ.rotateX(-Math.PI / 2);
+  const geoX = geoZ.clone(); geoX.rotateY(Math.PI / 2);
+  for (const ix of [-28, 28]) for (const iz of [-28, 28]) {
+    for (const s of [-10, 10]) {
+      const a = new THREE.Mesh(geoZ, zebraMat); a.position.set(ix, 0.035, iz + s); scene.add(a);
+      const b = new THREE.Mesh(geoX, zebraMat); b.position.set(ix + s, 0.035, iz); scene.add(b);
+    }
+  }
+}
+{ // Speed breakers with hazard stripes
+  const bumpTex = canvasTexture(128, 32, (g, w, h) => {
+    g.fillStyle = '#212121'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffd54f';
+    for (let x = -1; x < 5; x++) {
+      g.beginPath();
+      g.moveTo(x * 32, h); g.lineTo(x * 32 + 16, 0); g.lineTo(x * 32 + 32, 0); g.lineTo(x * 32 + 16, h);
+      g.closePath(); g.fill();
+    }
+  });
+  const bumpMat = new THREE.MeshLambertMaterial({ map: bumpTex });
+  const bumpGeo = new THREE.BoxGeometry(12.6, 0.17, 0.95);
+  const b1 = new THREE.Mesh(bumpGeo, bumpMat); b1.position.set(-28, 0.1, 56); scene.add(b1);
+  const b2 = new THREE.Mesh(bumpGeo, bumpMat); b2.rotation.y = Math.PI / 2; b2.position.set(-56, 0.1, 84); scene.add(b2);
+}
+const wireMat = new THREE.LineBasicMaterial({ color: 0x14181c });
+function sagWire(a, b, sag) {
+  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5); mid.y -= sag;
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(14)), wireMat);
+  scene.add(line);
+  return curve;
+}
+{ // Electric poles along the x=±28 roads + sagging wires between them
+  const poleGeo = new THREE.CylinderGeometry(0.09, 0.13, 7.5, 7);
+  const poleMat = new THREE.MeshLambertMaterial({ color: 0x4e342e });
+  const armGeo = new THREE.BoxGeometry(1.7, 0.1, 0.1);
+  const tops = { east: [], west: [] };
+  for (let z = -98; z <= 98; z += 28) {
+    for (const [key, px] of [['east', 35.8], ['west', -35.8]]) {
+      const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.set(px, 3.75, z); scene.add(pole);
+      const arm = new THREE.Mesh(armGeo, poleMat); arm.position.set(px, 7.1, z); scene.add(arm);
+      tops[key].push(new THREE.Vector3(px, 7.3, z));
+    }
+  }
+  for (const key of ['east', 'west']) {
+    for (let i = 0; i + 1 < tops[key].length; i++) sagWire(tops[key][i], tops[key][i + 1], 1.25);
+  }
+  sagWire(new THREE.Vector3(35.8, 7.3, -42), new THREE.Vector3(-35.8, 7.3, -42), 2.6); // cross spans
+  sagWire(new THREE.Vector3(35.8, 7.3, 42), new THREE.Vector3(-35.8, 7.3, 42), 2.6);
+}
+{ // Festoon bunting across two streets
+  const triGeo = new THREE.BufferGeometry();
+  triGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0.52, 0, 0, 0.26, -0.6, 0]), 3));
+  triGeo.computeVertexNormals();
+  const flagMats = [0xe53935, 0x43a047, 0xffd54f, 0x1e88e5, 0xec407a]
+    .map(c => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }));
+  function bunting(a, b, ry) {
+    const curve = sagWire(a, b, 1.05);
+    for (let i = 0; i < 11; i++) {
+      const t = 0.07 + i * 0.086;
+      const p = curve.getPoint(t);
+      const flag = new THREE.Mesh(triGeo, flagMats[i % flagMats.length]);
+      flag.position.copy(p); flag.position.x -= 0.26 * Math.cos(ry); flag.position.z += 0.26 * Math.sin(ry);
+      flag.rotation.y = ry;
+      scene.add(flag);
+    }
+  }
+  bunting(new THREE.Vector3(21.3, 5.6, -56), new THREE.Vector3(34.7, 5.6, -56), 0);
+  bunting(new THREE.Vector3(56, 5.6, -34.7), new THREE.Vector3(56, 5.6, -21.3), Math.PI / 2);
+}
+{ // Poster-covered notice wall inside the park's north edge
+  const posterTex = canvasTexture(512, 192, (g, w, h) => {
+    g.fillStyle = '#8d7b68'; g.fillRect(0, 0, w, h);
+    const words = ['সিনেমা', 'মেলা', 'ভর্তি চলছে', 'কনসার্ট', 'সার্কাস', 'বইমেলা', 'নাটক', 'খেলা'];
+    const cols = ['#e53935', '#fb8c00', '#1e88e5', '#43a047', '#8e24aa', '#fdd835', '#00acc1', '#ec407a'];
+    let wi = 0;
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
+      const x = 8 + col * 126, y = 8 + row * 92, pw = 112, ph = 78;
+      g.save();
+      g.translate(x + pw / 2, y + ph / 2); g.rotate(rand(-0.045, 0.045));
+      g.fillStyle = cols[wi % cols.length]; g.fillRect(-pw / 2, -ph / 2, pw, ph);
+      g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(-pw / 2 + 7, -ph / 2 + 7, pw - 14, ph - 14);
+      g.fillStyle = '#263238'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '700 25px "Hind Siliguri","Noto Sans Bengali",sans-serif';
+      g.fillText(words[wi % words.length], 0, 2);
+      g.restore(); wi++;
+    }
+  });
+  const side = new THREE.MeshLambertMaterial({ color: 0x9a8a76 });
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(9, 3, 0.35),
+    [side, side, side, side, side, new THREE.MeshLambertMaterial({ map: posterTex })]);
+  wall.position.set(0, 1.8, -20.6);
+  scene.add(wall);
+  colliders.push({ minX: -4.5, maxX: 4.5, minZ: -20.85, maxZ: -20.35 });
+}
+{ // Manhole covers + reflective puddles
+  const holeGeo = new THREE.CircleGeometry(0.55, 14); holeGeo.rotateX(-Math.PI / 2);
+  const holeMat = new THREE.MeshLambertMaterial({ color: 0x2b2f33 });
+  for (const [hx, hz] of [[26, 12], [30, -44], [-27, 33], [-30, -70], [12, 82], [-48, -82], [82, 58], [58, -30]]) {
+    const m = new THREE.Mesh(holeGeo, holeMat); m.position.set(hx, 0.033, hz); scene.add(m);
+  }
+  const puddleMat = new THREE.MeshPhongMaterial({ color: 0xa8cdea, specular: 0xffffff, shininess: 140, transparent: true, opacity: 0.8 });
+  const puddleGeo = new THREE.CircleGeometry(1.7, 20); puddleGeo.rotateX(-Math.PI / 2);
+  for (const [px, pz, s] of [[24.5, 16, 1], [-24.8, -18, 1.3]]) {
+    const p = new THREE.Mesh(puddleGeo, puddleMat);
+    p.position.set(px, 0.034, pz); p.scale.setScalar(s); scene.add(p);
+  }
+}
+
+/* ================================================================
+   LANDMARKS (v3) — mosque, school with flag, kachabazar row.
+   Built on the RESERVED plots kept free by the building loop.
+   ================================================================ */
+const flagMeshes = []; // Bangladesh flags to ripple in updateNature
+{ // ---- জামে মসজিদ ----
+  const M = LANDMARKS.mosque;
+  const white = new THREE.MeshLambertMaterial({ color: 0xf7f5ef });
+  const teal = new THREE.MeshLambertMaterial({ color: 0x7fc8a9 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(15, 5.5, 12), white);
+  base.position.set(M.x, 0.3 + 2.75, M.z); scene.add(base);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(15.35, 0.55, 12.35), teal);
+  band.position.set(M.x, 5.55, M.z); scene.add(band);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.7, 1.0, 18), white);
+  drum.position.set(M.x, 6.3, M.z); scene.add(drum);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3.45, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), teal);
+  dome.position.set(M.x, 6.8, M.z); scene.add(dome);
+  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), lampPoleMat);
+  finial.position.set(M.x, 10.7, M.z); scene.add(finial);
+  const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.085, 8, 24, Math.PI * 1.45),
+    new THREE.MeshBasicMaterial({ color: 0xffd54f }));
+  crescent.position.set(M.x, 11.55, M.z); crescent.rotation.z = Math.PI * 0.78;
+  scene.add(crescent);
+  for (const sx of [-6.6, 6.6]) { // two minarets at the front corners
+    const min = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 10.5, 10), white);
+    min.position.set(M.x + sx, 0.3 + 5.25, M.z + 4.6); scene.add(min);
+    const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.72, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), teal);
+    capDome.position.set(M.x + sx, 10.8, M.z + 4.6); scene.add(capDome);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 8), teal);
+    tip.position.set(M.x + sx, 11.85, M.z + 4.6); scene.add(tip);
+  }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6),
+    new THREE.MeshBasicMaterial({ map: signTexture('জামে মসজিদ', '#0d6e4f') }));
+  sign.position.set(M.x + 7.56, 3.6, M.z); sign.rotation.y = Math.PI / 2;
+  scene.add(sign);
+  colliders.push({ minX: M.x - 7.5, maxX: M.x + 7.5, minZ: M.z - 6, maxZ: M.z + 6 });
+}
+{ // ---- ঢাকা ওয়ার্ল্ড স্কুল + Bangladesh flag ----
+  const S = LANDMARKS.school;
+  const facadeTex = buildingTexture('#f0d98c'); facadeTex.repeat.set(2, 1);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(17, 7, 11),
+    new THREE.MeshLambertMaterial({ map: facadeTex }));
+  base.position.set(S.x, 0.3 + 3.5, S.z); scene.add(base);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.4, 11.6), roofMat);
+  roof.position.set(S.x, 7.5, S.z); scene.add(roof);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 1.7),
+    new THREE.MeshBasicMaterial({ map: signTexture('ঢাকা ওয়ার্ল্ড স্কুল', '#205a9e') }));
+  sign.position.set(S.x - 8.56, 4.4, S.z); sign.rotation.y = -Math.PI / 2;
+  scene.add(sign);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 7.5, 8), lampPoleMat);
+  pole.position.set(46.5, 0.3 + 3.75, 6); scene.add(pole);
+  const flagTex = canvasTexture(256, 154, (g, w, h) => {
+    g.fillStyle = '#006a4e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f42a41';
+    g.beginPath(); g.arc(w * 0.45, h / 2, 47, 0, 7); g.fill();
+  });
+  const flagGeo = new THREE.PlaneGeometry(1.9, 1.15); flagGeo.translate(0.95, 0, 0); // hinge at the pole
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide }));
+  flag.position.set(46.5, 7.15, 6);
+  scene.add(flag);
+  flagMeshes.push(flag);
+  colliders.push({ minX: S.x - 8.5, maxX: S.x + 8.5, minZ: S.z - 5.5, maxZ: S.z + 5.5 });
+}
+{ // ---- কাঁচাবাজার: 4 stalls with striped awnings + goods piles ----
+  const B = LANDMARKS.bazaar;
+  const wood = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
+  const postGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.3, 6);
+  const goodsSphere = new THREE.SphereGeometry(0.16, 8, 8);
+  const bananaGeo = new THREE.BoxGeometry(0.36, 0.09, 0.13);
+  const goodsMats = {
+    orange: new THREE.MeshLambertMaterial({ color: 0xfb8c00 }),
+    banana: new THREE.MeshLambertMaterial({ color: 0xf9d835 }),
+    greens: new THREE.MeshLambertMaterial({ color: 0x43a047 }),
+    tomato: new THREE.MeshLambertMaterial({ color: 0xe53935 })
+  };
+  function stripeTexture(c1) {
+    return canvasTexture(128, 64, (g, w, h) => {
+      for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : c1; g.fillRect(i * 16, 0, 16, h); }
+    });
+  }
+  const awnCols = ['#e53935', '#43a047', '#1e88e5', '#fb8c00'];
+  const kinds = ['orange', 'banana', 'greens', 'tomato'];
+  for (let s = 0; s < 4; s++) {
+    const g = new THREE.Group();
+    const cx = 48.2 + s * 5.2;
+    for (const [px, pz] of [[-2.1, -1.1], [2.1, -1.1], [-2.1, 1.1], [2.1, 1.1]]) {
+      const post = new THREE.Mesh(postGeo, wood); post.position.set(px, 1.15, pz); g.add(post);
+    }
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.9, 1.9), wood);
+    counter.position.y = 0.45; g.add(counter);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.09, 2.7),
+      new THREE.MeshLambertMaterial({ map: stripeTexture(awnCols[s]) }));
+    awning.position.set(0, 2.45, 0.15); awning.rotation.x = -0.26; g.add(awning);
+    // goods piles on the counter
+    const kind = kinds[s];
+    for (let i = 0; i < 7; i++) {
+      let item;
+      if (kind === 'banana') {
+        item = new THREE.Mesh(bananaGeo, goodsMats.banana);
+        item.rotation.y = rand(0, 3); item.rotation.z = rand(-0.15, 0.15);
+      } else {
+        item = new THREE.Mesh(goodsSphere, goodsMats[kind]);
+        if (kind === 'greens') item.scale.set(1.25, 0.75, 1.25);
+      }
+      item.position.set(-1.5 + (i % 4) * 1.0 + rand(-0.15, 0.15), 1.06 + (i > 3 ? 0.24 : 0), rand(-0.5, 0.5));
+      g.add(item);
+    }
+    g.position.set(cx, 0.3, B.z);
+    scene.add(g);
+  }
+  // row signboard facing the z=-28 road
+  for (const px of [49, 63]) {
+    const p = new THREE.Mesh(postGeo, wood); p.scale.y = 1.35; p.position.set(px, 1.55, -52.6); scene.add(p);
+  }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 1.5),
+    new THREE.MeshBasicMaterial({ map: signTexture('কাঁচাবাজার', '#e65100'), side: THREE.DoubleSide }));
+  sign.position.set(56, 3.35, -52.6);
+  scene.add(sign);
+  colliders.push({ minX: 45.5, maxX: 66.6, minZ: -57.6, maxZ: -54.4 });
+}
+
+/* ================================================================
    LIVING TRAFFIC — local simulation on fixed road loops.
    NOT networked: every client simulates the same ambience.
    ================================================================ */
@@ -712,14 +1189,26 @@ const carWheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.24, 10); carWheelGe
 const cngWheelGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10); cngWheelGeo.rotateZ(Math.PI / 2);
 
 function addWheels(g, geo, positions) {
+  if (!g.userData.wheels) g.userData.wheels = [];
   for (const [x, y, z] of positions) {
     const w = new THREE.Mesh(geo, tireMat); w.position.set(x, y, z); g.add(w);
+    g.userData.wheels.push(w);
   }
 }
 function addHeadlights(g, y, z, xs) {
   for (const x of xs) {
     const hl = new THREE.Mesh(headlightGeo, headlightMat); hl.position.set(x, y, z); g.add(hl);
+    const glow = new THREE.Sprite(glowMat); // dusk headlight halo (shared material)
+    glow.position.set(x, y, z + 0.22); glow.scale.set(1.15, 1.15, 1); g.add(glow);
   }
+}
+const brakeGeo = new THREE.BoxGeometry(0.4, 0.22, 0.06);
+function addBrakeLights(g, y, z, xs) {
+  const brakeMat = new THREE.MeshBasicMaterial({ color: 0x7a1010 }); // per-vehicle: brightens while braking
+  for (const x of xs) {
+    const bl = new THREE.Mesh(brakeGeo, brakeMat); bl.position.set(x, y, z); g.add(bl);
+  }
+  g.userData.brakeMat = brakeMat;
 }
 function makeVehicleMesh(type, color) {
   const g = new THREE.Group();
@@ -729,16 +1218,19 @@ function makeVehicleMesh(type, color) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(2.56, 0.85, 5.9), glassMat); band.position.set(0, 2.0, -0.2); g.add(band);
     addWheels(g, busWheelGeo, [[-1.1, 0.52, 2.35], [1.1, 0.52, 2.35], [-1.1, 0.52, -2.35], [1.1, 0.52, -2.35]]);
     addHeadlights(g, 0.95, 3.53, [-0.75, 0.75]);
+    addBrakeLights(g, 0.95, -3.53, [-0.8, 0.8]);
   } else if (type === 'car') {
     const main = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.62, 4.1), body); main.position.y = 0.62; g.add(main);
     const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.0), glassMat); cab.position.set(0, 1.18, -0.15); g.add(cab);
     addWheels(g, carWheelGeo, [[-0.82, 0.36, 1.35], [0.82, 0.36, 1.35], [-0.82, 0.36, -1.35], [0.82, 0.36, -1.35]]);
     addHeadlights(g, 0.68, 2.08, [-0.55, 0.55]);
+    addBrakeLights(g, 0.68, -2.08, [-0.55, 0.55]);
   } else { // cng auto-rickshaw
     const main = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 2.7), body); main.position.y = 1.0; g.add(main);
     const shield = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.6, 0.08), glassMat); shield.position.set(0, 1.35, 1.32); g.add(shield);
     addWheels(g, cngWheelGeo, [[0, 0.3, 1.05], [-0.68, 0.3, -0.95], [0.68, 0.3, -0.95]]);
     addHeadlights(g, 0.85, 1.38, [0]);
+    addBrakeLights(g, 0.85, -1.38, [0]);
   }
   return g;
 }
@@ -753,7 +1245,8 @@ function addVehicle(type, color, loop, startSeg, speed, stopsAtBusStop) {
   const nxt = loop[(startSeg + 1) % loop.length];
   g.rotation.y = Math.atan2(nxt[0] - p[0], nxt[1] - p[1]);
   scene.add(g);
-  traffic.push({ g, pts: loop, i: (startSeg + 1) % loop.length, speed, speedNow: speed, stopT: 0, stopCooldown: 0, stopsAtBusStop });
+  const wheelR = type === 'bus' ? 0.52 : type === 'car' ? 0.36 : 0.3;
+  traffic.push({ g, pts: loop, i: (startSeg + 1) % loop.length, speed, speedNow: speed, stopT: 0, stopCooldown: 0, stopsAtBusStop, wheelR, wasPlayerBlock: false, lastHorn: 0 });
 }
 addVehicle('bus', 0x43a047, INNER_LOOP, 0, 7, true);
 addVehicle('car', 0xe53935, INNER_LOOP, 2, 10.5, false);
@@ -771,6 +1264,7 @@ function updateTraffic(dt) {
     }
     let target = v.speed;
     if (v.stopT > 0) { v.stopT -= dt; target = 0; }
+    let playerBlock = false, blockDist = 0;
     if (started) { // brake if the player stands right in front
       const fx = Math.sin(v.g.rotation.y), fz = Math.cos(v.g.rotation.y);
       const dx = player.pos.x - p.x, dz = player.pos.z - p.z;
@@ -778,10 +1272,21 @@ function updateTraffic(dt) {
       if (dist < 5.5 && dist > 0.01) {
         const dot = (dx * fx + dz * fz) / dist;
         const perp = Math.abs(dx * fz - dz * fx);
-        if (dot > 0.7 && perp < 1.9) target = 0;
+        if (dot > 0.7 && perp < 1.9) { target = 0; playerBlock = true; blockDist = dist; }
       }
     }
+    // a short horn when the vehicle starts braking *for the player* (≤1 per 5 s per vehicle)
+    const nowMs = performance.now();
+    if (playerBlock && !v.wasPlayerBlock && nowMs - v.lastHorn > 5000) {
+      v.lastHorn = nowMs;
+      if (blockDist < 26) playHorn(0.05, 0.26);
+    }
+    v.wasPlayerBlock = playerBlock;
     v.speedNow += (target - v.speedNow) * Math.min(1, dt * 3.5);
+    // brake lights glow while decelerating
+    if (v.g.userData.brakeMat) {
+      v.g.userData.brakeMat.color.setHex(target < v.speedNow - 0.35 ? 0xff2a1a : 0x7a1010);
+    }
     if (v.speedNow < 0.05) continue;
     const tgt = v.pts[v.i];
     const dx = tgt[0] - p.x, dz = tgt[1] - p.z;
@@ -790,6 +1295,10 @@ function updateTraffic(dt) {
     v.g.rotation.y = lerpAngle(v.g.rotation.y, want, Math.min(1, dt * 2.6));
     p.x += Math.sin(v.g.rotation.y) * v.speedNow * dt;
     p.z += Math.cos(v.g.rotation.y) * v.speedNow * dt;
+    if (v.g.userData.wheels) {
+      const spin = v.speedNow * dt / v.wheelR;
+      for (const w of v.g.userData.wheels) w.rotation.x += spin;
+    }
   }
 }
 
@@ -945,6 +1454,10 @@ function updateAvatarFx(now) {
   for (const r of remotes.values()) handle(r.group);
 }
 
+const pantsMat = new THREE.MeshLambertMaterial({ color: 0x455a64 });
+const armGeo = new THREE.BoxGeometry(0.15, 0.58, 0.17); armGeo.translate(0, -0.24, 0); // pivot at the shoulder
+const legGeo = new THREE.BoxGeometry(0.17, 0.62, 0.19); legGeo.translate(0, -0.28, 0); // pivot at the hip
+
 function makeAvatar(colorCss, name) {
   const group = new THREE.Group();
   const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(colorCss) });
@@ -953,8 +1466,16 @@ function makeAvatar(colorCss, name) {
   for (const ex of [-0.1, 0.1]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.position.set(ex, 1.76, 0.24); group.add(eye);
   }
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), bodyMat);
+  // cap in a contrasting (hue-rotated) color
+  const capCol = new THREE.Color(colorCss); capCol.offsetHSL(0.5, 0.05, 0.02);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
+    new THREE.MeshLambertMaterial({ color: capCol }));
   cap.position.y = 1.78; group.add(cap);
+  // limbs for the procedural walk cycle (see animateAvatar)
+  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.47, 1.30, 0); group.add(armL);
+  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set(0.47, 1.30, 0); group.add(armR);
+  const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.17, 0.60, 0); group.add(legL);
+  const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.17, 0.60, 0); group.add(legR);
   group.add(makeNameSprite(name, '#ffffff'));
   const bubble = makeBubbleSprite(); group.add(bubble);
   const emote = makeEmoteSprite(); group.add(emote);
@@ -963,7 +1484,37 @@ function makeAvatar(colorCss, name) {
   group.userData.bubble = bubble;
   group.userData.emote = emote;
   group.userData.bodyMat = bodyMat;
+  group.userData.armL = armL; group.userData.armR = armR;
+  group.userData.legL = legL; group.userData.legR = legR;
+  group.userData.walkPhase = rand(0, 6); group.userData.swingAmt = 0;
+  group.userData.bobSeed = rand(0, 6);
   return group;
+}
+
+/* Procedural walk cycle: limb swing phase is driven by actual speed
+   (speedNorm 0..1). While riding, legs bend forward onto the pedals and
+   arms reach for the handlebar. Also owns the body bob (idle breathing +
+   walk bounce) for every avatar. */
+function animateAvatar(group, speedNorm, dt, ridingNow, now) {
+  const u = group.userData;
+  if (!u.armL) return;
+  const target = ridingNow ? 0 : THREE.MathUtils.clamp(speedNorm, 0, 1);
+  u.swingAmt += (target - u.swingAmt) * Math.min(1, dt * 9);
+  u.walkPhase += dt * (2.2 + speedNorm * 7.5) * (ridingNow ? 0 : 1);
+  const s = Math.sin(u.walkPhase), amt = u.swingAmt;
+  if (ridingNow) {
+    u.legL.rotation.x = -1.12; u.legR.rotation.x = -1.12;
+    u.armL.rotation.x = -0.55; u.armR.rotation.x = -0.55;
+  } else {
+    u.legL.rotation.x = s * 0.68 * amt;
+    u.legR.rotation.x = -s * 0.68 * amt;
+    u.armL.rotation.x = -s * 0.52 * amt;
+    u.armR.rotation.x = s * 0.52 * amt;
+  }
+  const body = group.children[0];
+  body.position.y = 0.85 + (amt > 0.04
+    ? Math.abs(Math.cos(u.walkPhase)) * 0.045 * amt
+    : Math.sin(now * 0.0021 + u.bobSeed) * 0.012); // idle breathing
 }
 
 /* ================================================================
@@ -973,6 +1524,7 @@ const myId = (crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now() + Math.
 let myColor = localStorage.getItem('dw-color') || pick(PALETTE);
 let myName = '';
 let started = false;
+let rotateBlocked = false; // true while the landscape-only overlay is up (phone held upright)
 
 const player = {
   pos: new THREE.Vector3(4.5 + rand(-1, 1), 0.3, 6.5 + rand(-1, 1)), // spawn on the plaza, SE of the planter
@@ -1129,8 +1681,87 @@ function ensureAudio() {
   }
   if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
 }
+/* ---- sound toggle + synthesized ambience (all WebAudio, no files) ----
+   Default OFF. The bell and horns are also gated by this toggle: they
+   still broadcast, but local playback happens only when sound is on. */
+let soundOn = false;
+let humNodes = null, nextHornAt = 0, nextChirpAt = 0;
+const soundBtnEl = document.getElementById('soundBtn');
+function setSound(on) {
+  soundOn = on;
+  soundBtnEl.textContent = on ? '🔊' : '🔇';
+  if (on) { ensureAudio(); startHum(); }
+  else stopHum();
+}
+function startHum() {
+  if (!audioCtx || audioCtx.state !== 'running' || humNodes) return;
+  const len = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) { // pinkish noise: cheap one-pole lowpass over white noise
+    const white = Math.random() * 2 - 1;
+    last = last * 0.94 + white * 0.06;
+    data[i] = last * 2.4;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  const filt = audioCtx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 320;
+  const gain = audioCtx.createGain(); gain.gain.value = 0.0;
+  gain.gain.linearRampToValueAtTime(0.016, audioCtx.currentTime + 1.2);
+  src.connect(filt); filt.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+  humNodes = { src, gain };
+}
+function stopHum() {
+  if (!humNodes || !audioCtx) { humNodes = null; return; }
+  const { src, gain } = humNodes; humNodes = null;
+  try {
+    gain.gain.linearRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+    src.stop(audioCtx.currentTime + 0.35);
+  } catch (e) { /* already stopped */ }
+}
+function playHorn(vol = 0.05, dur = 0.3) {
+  if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(vol, t0 + 0.03);
+  gain.gain.setValueAtTime(vol, t0 + dur * 0.7);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  const filt = audioCtx.createBiquadFilter(); filt.type = 'lowpass'; filt.frequency.value = 950;
+  filt.connect(gain); gain.connect(audioCtx.destination);
+  for (const f of [392, 494]) { // two-tone horn
+    const o = audioCtx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    o.connect(filt); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+}
+function playChirp() {
+  if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
+  const t0 = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(2500, t0);
+  o.frequency.exponentialRampToValueAtTime(3400, t0 + 0.07);
+  o.frequency.exponentialRampToValueAtTime(2300, t0 + 0.16);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.035, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0 + 0.22);
+}
+/* Ambient scheduler, called every frame: distant horns anywhere,
+   bird chirps while the player is inside the park. */
+function updateAmbience(now) {
+  if (!soundOn) return;
+  if (now > nextHornAt) { playHorn(0.03, 0.34); nextHornAt = now + rand(8000, 20000); }
+  if (started && Math.abs(player.pos.x) <= 21.5 && Math.abs(player.pos.z) <= 21.5 && now > nextChirpAt) {
+    playChirp(); nextChirpAt = now + rand(3000, 7000);
+  }
+}
+
 function playBell(vol = 0.25) {
-  if (!audioCtx || audioCtx.state !== 'running') return;
+  if (!soundOn || !audioCtx || audioCtx.state !== 'running') return;
   const t0 = audioCtx.currentTime;
   const strike = (freq, dt, v) => {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -1175,6 +1806,8 @@ function updatePlayer(dt) {
 
   collide(player.pos);
   myAvatar.rotation.y = player.ry;
+  const speedNorm = player.moving ? Math.min(1, len) : 0;
+  animateAvatar(myAvatar, speedNorm, dt, riding, performance.now());
   if (riding && myRick.group) {
     // rickshaw under me; I sit on the saddle (slightly forward + raised)
     myRick.group.position.set(player.pos.x, 0.3, player.pos.z);
@@ -1182,11 +1815,14 @@ function updatePlayer(dt) {
     myAvatar.position.set(
       player.pos.x + Math.sin(player.ry) * 0.30, 0.82,
       player.pos.z + Math.cos(player.ry) * 0.30);
-    myAvatar.children[0].position.y = 0.85;
+    // wheels + pedal crank spin with the distance travelled
+    if (player.moving) {
+      const dist = PLAYER_SPEED * 2.2 * speedNorm * dt;
+      for (const w of myRick.group.userData.wheels) w.m.rotation.x += dist / w.r;
+      if (myRick.group.userData.crank) myRick.group.userData.crank.rotation.x += dist / 0.3;
+    }
   } else {
     myAvatar.position.copy(player.pos);
-    // gentle bob while walking
-    myAvatar.children[0].position.y = 0.85 + (player.moving && player.grounded ? Math.abs(Math.sin(performance.now() * 0.012)) * 0.05 : 0);
   }
 }
 
@@ -1368,10 +2004,14 @@ function updateRemotes(dt) {
   const k = 1 - Math.exp(-10 * dt); // smooth interpolation toward latest position
   for (const [id, r] of remotes) {
     if (now - r.lastSeen > STALE_MS) { removeRemote(id); continue; }
+    const prevX = r.group.position.x, prevZ = r.group.position.z;
     r.group.position.x += (r.tx - r.group.position.x) * k;
     r.group.position.y += (r.ty - r.group.position.y) * k;
     r.group.position.z += (r.tz - r.group.position.z) * k;
     r.group.rotation.y = lerpAngle(r.group.rotation.y, r.try_, k);
+    // walk cycle driven by the avatar's actual interpolated speed
+    const spd = dt > 0 ? Math.hypot(r.group.position.x - prevX, r.group.position.z - prevZ) / dt : 0;
+    animateAvatar(r.group, spd / (PLAYER_SPEED * 2.2), dt, r.riding, now);
     if (r.bubble.visible && now > r.bubble.userData.hideAt) r.bubble.visible = false;
     // their rickshaw: under them while riding, parked at (trx,trz) otherwise
     if (r.hasRick) {
@@ -1382,10 +2022,17 @@ function updateRemotes(dt) {
         scene.add(r.rick);
       }
       r.rick.visible = true;
+      const rPrevX = r.rick.position.x, rPrevZ = r.rick.position.z;
       r.rick.position.x += (r.trx - r.rick.position.x) * k;
       r.rick.position.z += (r.trz - r.rick.position.z) * k;
       r.rick.position.y = 0.3;
       r.rick.rotation.y = lerpAngle(r.rick.rotation.y, r.trry, k);
+      // spin wheels (+ crank while its owner rides) with the distance rolled
+      const rolled = Math.hypot(r.rick.position.x - rPrevX, r.rick.position.z - rPrevZ);
+      if (rolled > 0.0005) {
+        for (const w of r.rick.userData.wheels) w.m.rotation.x += rolled / w.r;
+        if (r.riding && r.rick.userData.crank) r.rick.userData.crank.rotation.x += rolled / 0.3;
+      }
     } else if (r.rick) {
       r.rick.visible = false;
     }
@@ -1438,6 +2085,185 @@ chatInputEl.addEventListener('keydown', e => {
 });
 
 /* ================================================================
+   DAY / DUSK (v3) — local-only golden-hour toggle with a ~2 s blend:
+   sky + fog, sun + hemisphere, lamp/headlight glows (shared material)
+   and building-window emissive all ride on one mix value.
+   ================================================================ */
+const DAY_PAL = {
+  sky: new THREE.Color(0x87bfe8), hemiSky: new THREE.Color(0xcfe8ff), hemiGround: new THREE.Color(0x8a7a5a),
+  hemiI: 0.95, sun: new THREE.Color(0xfff2d8), sunI: 1.1, sunPos: new THREE.Vector3(40, 70, 25)
+};
+const DUSK_PAL = {
+  sky: new THREE.Color(0xef8a5f), hemiSky: new THREE.Color(0xffc9a3), hemiGround: new THREE.Color(0x6b4a3a),
+  hemiI: 0.55, sun: new THREE.Color(0xff9448), sunI: 0.72, sunPos: new THREE.Vector3(-35, 15, 30)
+};
+let duskMix = 0, duskTarget = 0, lastEmissiveMix = -1;
+const duskBtnEl = document.getElementById('duskBtn');
+function toggleDusk() {
+  duskTarget = duskTarget ? 0 : 1;
+  duskBtnEl.textContent = duskTarget ? '☀️ দিন' : '🌇 সন্ধ্যা';
+}
+function updateDusk(dt) {
+  if (duskMix === duskTarget) return;
+  const step = dt / 2; // full transition ≈ 2 s
+  duskMix = THREE.MathUtils.clamp(duskMix + Math.sign(duskTarget - duskMix) * step, 0, 1);
+  const m = duskMix;
+  scene.background.lerpColors(DAY_PAL.sky, DUSK_PAL.sky, m);
+  scene.fog.color.copy(scene.background);
+  hemi.color.lerpColors(DAY_PAL.hemiSky, DUSK_PAL.hemiSky, m);
+  hemi.groundColor.lerpColors(DAY_PAL.hemiGround, DUSK_PAL.hemiGround, m);
+  hemi.intensity = THREE.MathUtils.lerp(DAY_PAL.hemiI, DUSK_PAL.hemiI, m);
+  sun.color.lerpColors(DAY_PAL.sun, DUSK_PAL.sun, m);
+  sun.intensity = THREE.MathUtils.lerp(DAY_PAL.sunI, DUSK_PAL.sunI, m);
+  sun.position.lerpVectors(DAY_PAL.sunPos, DUSK_PAL.sunPos, m);
+  glowMat.opacity = m * 0.85;
+  if (Math.abs(m - lastEmissiveMix) > 0.01) {
+    lastEmissiveMix = m;
+    for (const wm of wallMats) wm.emissiveIntensity = m * 1.15;
+  }
+}
+
+/* ================================================================
+   NATURE MOTION (v3) — birds over the park, butterflies over the
+   flower beds, ducks + ripples on the pond, rippling flags.
+   ================================================================ */
+const birds = [];
+{
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x37474f, side: THREE.DoubleSide });
+  const bodyGeo = new THREE.BoxGeometry(0.16, 0.13, 0.44);
+  const wingGeoL = new THREE.PlaneGeometry(0.62, 0.24); wingGeoL.translate(-0.31, 0, 0);
+  const wingGeoR = new THREE.PlaneGeometry(0.62, 0.24); wingGeoR.translate(0.31, 0, 0);
+  for (let i = 0; i < 5; i++) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(bodyGeo, birdMat));
+    const wl = new THREE.Group(); wl.position.set(-0.06, 0.03, 0);
+    wl.add(new THREE.Mesh(wingGeoL, birdMat)); g.add(wl);
+    const wr = new THREE.Group(); wr.position.set(0.06, 0.03, 0);
+    wr.add(new THREE.Mesh(wingGeoR, birdMat)); g.add(wr);
+    scene.add(g);
+    birds.push({ g, wl, wr, ang: rand(0, 6.3), r: rand(19, 30), h: rand(16, 20.5), spd: rand(0.1, 0.17) * (i % 2 ? 1 : -1), ph: rand(0, 6) });
+  }
+}
+const butterflies = [];
+{
+  const cols = [0xff9800, 0xec407a, 0x4fc3f7]; // orange, pink, sky blue
+  const wingGeoL = new THREE.PlaneGeometry(0.17, 0.14); wingGeoL.translate(-0.085, 0, 0);
+  const wingGeoR = new THREE.PlaneGeometry(0.17, 0.14); wingGeoR.translate(0.085, 0, 0);
+  const bodyGeoB = new THREE.CapsuleGeometry(0.02, 0.09, 3, 6); bodyGeoB.rotateX(Math.PI / 2);
+  const bodyMatB = new THREE.MeshBasicMaterial({ color: 0x263238 });
+  for (let i = 0; i < 3; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: cols[i], side: THREE.DoubleSide });
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(bodyGeoB, bodyMatB));
+    const wl = new THREE.Group(); wl.add(new THREE.Mesh(wingGeoL, mat)); g.add(wl);
+    const wr = new THREE.Group(); wr.add(new THREE.Mesh(wingGeoR, mat)); g.add(wr);
+    // spawn over the flower beds: park ±20.5, plaza (r<7.6) + pond kept clear — same rules as the flowers
+    let sx, sz;
+    do { sx = rand(-20.5, 20.5); sz = rand(-20.5, 20.5); }
+    while (Math.hypot(sx, sz) < 7.6 || Math.hypot(sx - 10.5, sz - 10.5) < 5.6);
+    g.position.set(sx, 1.1, sz);
+    scene.add(g);
+    butterflies.push({ g, wl, wr, tx: sx, tz: sz, ty: 1.1, y: 1.1, ph: rand(0, 6) });
+  }
+}
+const ducks = [], ripples = [];
+{
+  const white = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const beakMat = new THREE.MeshLambertMaterial({ color: 0xfb8c00 });
+  function makeDuck() {
+    const g = new THREE.Group();
+    const bodyGeoD = new THREE.SphereGeometry(0.3, 10, 8);
+    const body = new THREE.Mesh(bodyGeoD, white); body.scale.set(1, 0.72, 1.3); g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), white);
+    head.position.set(0, 0.26, 0.3); g.add(head);
+    const beakGeo = new THREE.ConeGeometry(0.07, 0.2, 8); beakGeo.rotateX(Math.PI / 2);
+    const beak = new THREE.Mesh(beakGeo, beakMat); beak.position.set(0, 0.24, 0.5); g.add(beak);
+    return g;
+  }
+  ducks.push({ g: makeDuck(), ang: 0.5, r: 2.1, spd: 0.22 });
+  ducks.push({ g: makeDuck(), ang: 3.4, r: 3.3, spd: -0.16 });
+  for (const d of ducks) scene.add(d.g);
+  const rippleGeo = new THREE.RingGeometry(0.92, 1.0, 26); rippleGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(rippleGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }));
+    ring.position.set(10.5, 0.37, 10.5);
+    scene.add(ring); ripples.push(ring);
+  }
+}
+function updateNature(dt, now) {
+  for (const b of birds) {
+    b.ang += b.spd * dt;
+    b.g.position.set(Math.cos(b.ang) * b.r, b.h + Math.sin(now * 0.0009 + b.ph) * 1.1, Math.sin(b.ang) * b.r);
+    b.g.rotation.y = Math.atan2(-Math.sin(b.ang) * Math.sign(b.spd), Math.cos(b.ang) * Math.sign(b.spd));
+    const flap = Math.sin(now * 0.016 + b.ph) * 0.65;
+    b.wl.rotation.z = flap; b.wr.rotation.z = -flap;
+  }
+  for (const bf of butterflies) {
+    const p = bf.g.position;
+    const dx = bf.tx - p.x, dz = bf.tz - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 0.4) { // pick a new flower-bed target (park only; plaza + pond clear, like the flowers)
+      do { bf.tx = rand(-20.5, 20.5); bf.tz = rand(-20.5, 20.5); }
+      while (Math.hypot(bf.tx, bf.tz) < 7.6 || Math.hypot(bf.tx - 10.5, bf.tz - 10.5) < 5.6);
+      bf.ty = rand(0.8, 1.6);
+    } else {
+      p.x += dx / dist * 1.1 * dt; p.z += dz / dist * 1.1 * dt;
+      bf.g.rotation.y = Math.atan2(dx, dz);
+    }
+    bf.y += (bf.ty - bf.y) * Math.min(1, dt * 1.5); // ease toward cruise height
+    p.y = bf.y + Math.sin(now * 0.005 + bf.ph) * 0.12; // gentle bob (absolute, never accumulates)
+    const flap = Math.sin(now * 0.045 + bf.ph) * 0.9;
+    bf.wl.rotation.z = flap; bf.wr.rotation.z = -flap;
+  }
+  for (const d of ducks) {
+    d.ang += d.spd * dt;
+    d.g.position.set(10.5 + Math.cos(d.ang) * d.r, 0.47, 10.5 + Math.sin(d.ang) * d.r);
+    d.g.rotation.y = Math.atan2(-Math.sin(d.ang) * Math.sign(d.spd), Math.cos(d.ang) * Math.sign(d.spd));
+  }
+  for (let i = 0; i < ripples.length; i++) {
+    const cyc = (now * 0.00022 + i / ripples.length) % 1;
+    ripples[i].scale.setScalar(0.5 + cyc * 4.2);
+    ripples[i].material.opacity = 0.32 * (1 - cyc);
+  }
+  for (let i = 0; i < flagMeshes.length; i++) {
+    flagMeshes[i].rotation.y = 0.35 + Math.sin(now * 0.0023 + i * 1.7) * 0.22;
+  }
+}
+
+/* ================================================================
+   PLACE LABELS (v3) — a fading toast when entering a zone,
+   per-zone 20 s cooldown so it never spams.
+   ================================================================ */
+const zoneEl = document.getElementById('zoneToast');
+const ZONES = [
+  { id: 'plaza', label: '🏛️ প্লাজা', test: () => Math.hypot(player.pos.x, player.pos.z) < 8.5 },
+  { id: 'mosque', label: '🕌 জামে মসজিদ', test: () => Math.hypot(player.pos.x - LANDMARKS.mosque.x, player.pos.z - LANDMARKS.mosque.z) < 15 },
+  { id: 'school', label: '🏫 স্কুল', test: () => Math.hypot(player.pos.x - LANDMARKS.school.x, player.pos.z - LANDMARKS.school.z) < 15 },
+  { id: 'bazaar', label: '🧺 কাঁচাবাজার', test: () => player.pos.x > 43 && player.pos.x < 73 && player.pos.z > -64 && player.pos.z < -48 },
+  { id: 'park', label: '🌳 পার্ক', test: () => Math.abs(player.pos.x) <= 21.5 && Math.abs(player.pos.z) <= 21.5 }
+];
+let zoneAcc = 0, zoneHideAt = 0;
+const zoneShownAt = {};
+function updateZones(dt, now) {
+  if (zoneEl.classList.contains('show') && now > zoneHideAt) zoneEl.classList.remove('show');
+  if (!started) return;
+  zoneAcc += dt;
+  if (zoneAcc < 0.25) return; // check ~4x per second
+  zoneAcc = 0;
+  for (const z of ZONES) {
+    if (z.test()) {
+      if (now - (zoneShownAt[z.id] || 0) > 20000) {
+        zoneShownAt[z.id] = now;
+        zoneEl.textContent = z.label;
+        zoneEl.classList.add('show');
+        zoneHideAt = now + 2000;
+      }
+      break;
+    }
+  }
+}
+
+/* ================================================================
    CAMERA + MAIN LOOP
    ================================================================ */
 const camTarget = new THREE.Vector3();
@@ -1478,10 +2304,10 @@ function loop() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PR_STEPS[fpsStep]));
     }
   }
-  if (started) {
+  if (started && !rotateBlocked) {
     updatePlayer(dt);
     sendPosition(now);
-  } else {
+  } else if (!started) {
     myAvatar.position.copy(player.pos);
     myAvatar.rotation.y += dt * 0.4;
   }
@@ -1489,6 +2315,10 @@ function loop() {
   updateTraffic(dt);
   updateNPCs(dt);
   updateClouds(dt);
+  updateNature(dt, now);
+  updateDusk(dt);
+  updateZones(dt, now);
+  updateAmbience(now);
   updateAvatarFx(now);
   rideUiAcc += dt;
   if (started && rideUiAcc > 0.15) { rideUiAcc = 0; updateRideUi(); }
@@ -1575,6 +2405,27 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
 }
+
+/* --- landscape-only overlay: phones must be held sideways --- */
+const rotateEl = document.getElementById('rotateOverlay');
+function checkOrientation() {
+  const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window);
+  const portrait = window.innerHeight > window.innerWidth;
+  const smallDim = Math.min(window.innerWidth, window.innerHeight);
+  const was = rotateBlocked;
+  rotateBlocked = !!(coarse && portrait && smallDim < 600); // phones only — desktops/tablets never blocked
+  rotateEl.classList.toggle('show', rotateBlocked);
+  if (rotateBlocked && !was) { // drop any stuck joystick input while blocked
+    joy.active = false; joy.x = joy.y = 0; joySet(0, 0);
+  }
+}
+window.addEventListener('resize', checkOrientation);
+window.addEventListener('orientationchange', () => setTimeout(checkOrientation, 60));
+checkOrientation();
+
+/* --- sound + dusk buttons --- */
+document.getElementById('soundBtn').addEventListener('click', () => setSound(!soundOn));
+document.getElementById('duskBtn').addEventListener('click', toggleDusk);
 
 /* --- share / invite --- */
 document.getElementById('shareBtn').addEventListener('click', async () => {
