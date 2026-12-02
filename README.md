@@ -1,4 +1,4 @@
-# ঢাকা ওয়ার্ল্ড (Dhaka World) — v4.1
+# ঢাকা ওয়ার্ল্ড (Dhaka World) — v4.3
 
 A free, mobile-first, browser-based 3D open-world multiplayer game set in a
 low-poly Dhaka neighborhood. Players spawn in a central park/plaza, walk (or
@@ -27,12 +27,42 @@ mode) and keeps retrying in the background.
 
 ## Files
 
-- `index.html` — the whole game (HTML + CSS + JS in one file, ~164 KB).
+- `index.html` — the whole game (HTML + CSS + JS in one file, ~180 KB).
 - `vendor/three.module.js` — Three.js r160, **vendored**.
 - `vendor/supabase.js` — supabase-js v2 UMD, **vendored**.
 
 There are **zero external dependencies**: both libraries load from `./vendor/`,
 so the game works even if every CDN is down.
+
+## What v4.3 changed (character overhaul)
+
+Limon's verdict on v4.2's people: "ক্যারেক্টার ডিটেইল করো" — the capsule
+people were too plain. One builder (`makeCharacter`) now makes the player,
+remote players and all NPC walkers:
+
+- **A real little person:** canvas-textured cartoon face (eyes with
+  pupils + sparkle, brows, nose, smile, blush) on a sphere patch that
+  hugs the head, hair with a fringe (short / spiky / side-part variants,
+  bun for women, a rare cap for some NPC men), neck, shirt with collar,
+  chest pocket, hem and belt, two-segment arms (shirt sleeve + skin
+  forearm and hand), two-segment legs, and shoes with light soles.
+- **Backpack** in a complementary accent with pocket and shoulder
+  straps — the follow camera mostly sees the back, so the back got the
+  detail. Shirt colour = the player's chosen colour; pants, skin tone
+  (3 Bangladeshi tones) and hair vary deterministically by player id,
+  so a crowd never looks cloned and every client sees the same person.
+- **NPC variety:** men in shirts, men in pastel panjabis (long torso,
+  white collar + placket, pajama pants), women in flared dresses with a
+  hair bun and a side bag instead of a backpack.
+- **Animation:** knees bend on the swing-through, elbows stay softly
+  bent, arms swing against the legs, the torso leans into motion and
+  breathes at idle; the rickshaw pose seats the two-segment legs with
+  hands forward. All rotations ease, so mounting never pops.
+- **Performance discipline:** shared geometries/materials everywhere;
+  torso+details, shin+shoe, backpack and hair are merged
+  vertex-coloured geometry cached per tint — ~14 draw calls per person.
+  Street scene measures ~90–100 calls / ~28k triangles; a wide park
+  panorama with several characters in frame ~180 calls / ~33k.
 
 ## What v4.1 changed (smaller map, graphics first)
 

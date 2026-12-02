@@ -1587,27 +1587,364 @@ function updateTraffic(dt) {
 }
 
 /* ================================================================
-   NPC PEDESTRIANS — local ambience walkers on fixed paths
+   CHARACTERS (v4.3) — detailed stylised people: canvas face, hair
+   variants, two-segment arms/legs (knees + elbows bend), backpack.
+   ONE builder for the player, remote players and NPC walkers.
+   Discipline: shared geometries/materials; small detail parts are
+   merged vertex-coloured geometry cached per tint, so a crowd
+   stays cheap. Per-avatar material: only the shirt tint.
    ================================================================ */
-const npcBodyGeo = new THREE.CapsuleGeometry(0.32, 0.6, 4, 10);
-const npcHeadGeo = new THREE.SphereGeometry(0.26, 12, 10);
-const npcSkinMat = new THREE.MeshLambertMaterial({ color: 0xe8b98a });
-const npcShadowGeo = new THREE.CircleGeometry(0.48, 14);
-const npcShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
-function makePedestrian(color) {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(npcBodyGeo, new THREE.MeshLambertMaterial({ color }));
-  body.position.y = 0.85; g.add(body);
-  const head = new THREE.Mesh(npcHeadGeo, npcSkinMat); head.position.y = 1.7; g.add(head);
-  const blob = new THREE.Mesh(npcShadowGeo, npcShadowMat);
-  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; g.add(blob);
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+function xformGeo(geo, p) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.applyMatrix4(new THREE.Matrix4().compose(
+    new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx || 0, p.ry || 0, p.rz || 0)),
+    new THREE.Vector3(1, 1, 1)));
   return g;
 }
+function concatGeos(list, withColor) {
+  let total = 0;
+  for (const g of list) total += g.attributes.position.count;
+  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+  const col = withColor ? new Float32Array(total * 3) : null;
+  let o = 0;
+  for (const g of list) {
+    pos.set(g.attributes.position.array, o * 3);
+    nor.set(g.attributes.normal.array, o * 3);
+    if (withColor) col.set(g.attributes.color.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (withColor) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return out;
+}
+function mergePlain(parts) { return concatGeos(parts.map(p => xformGeo(p.geo, p)), false); }
+function mergeVC(parts) {
+  return concatGeos(parts.map(p => {
+    const g = xformGeo(p.geo, p);
+    const c = new THREE.Color(p.color), n = g.attributes.position.count;
+    const col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  }), true);
+}
+const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const _geoCache = new Map();
+function cachedGeo(key, make) {
+  let g = _geoCache.get(key);
+  if (!g) { g = make(); _geoCache.set(key, g); }
+  return g;
+}
+
+/* --- shared character resources --- */
+/* head + neck as ONE merged geometry (saves a draw call per person) */
+const chHeadGeo = mergePlain([
+  { geo: new THREE.SphereGeometry(0.215, 16, 13), y: 0.10 },
+  { geo: new THREE.CylinderGeometry(0.062, 0.075, 0.12, 8), y: -0.075 }
+]);
+/* face rides on a sphere patch hugging the head (a flat plane sinks
+   into the sphere and only its corners peek out) */
+const chFaceGeo = new THREE.SphereGeometry(0.221, 14, 10, Math.PI / 2 - 0.58, 1.16, Math.PI / 2 - 0.52, 1.04);
+const chDressGeo = new THREE.CylinderGeometry(0.205, 0.35, 0.84, 14);
+const chUpperArmGeo = new THREE.BoxGeometry(0.13, 0.3, 0.15); chUpperArmGeo.translate(0, -0.15, 0);
+const chThighGeo = new THREE.BoxGeometry(0.15, 0.4, 0.17); chThighGeo.translate(0, -0.2, 0);
+const chForeGeo = mergePlain([ // forearm + hand, one geometry
+  { geo: BOX(0.11, 0.26, 0.13), y: -0.13 },
+  { geo: BOX(0.115, 0.1, 0.125), y: -0.30 }
+]);
+const chShadowGeo = new THREE.CircleGeometry(0.5, 16);
+const chShadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
+
+const SKIN_TONES = [0xf2c79b, 0xdb9f66, 0xa06a38];
+const skinMats = SKIN_TONES.map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+const PANTS_TONES = [0x2c3e70, 0x5d6d7e, 0x9c8a70, 0x263238];
+const pantsMats = PANTS_TONES.map(c => new THREE.MeshLambertMaterial({ color: c }));
+const LEGGING_TONES = [0x37474f, 0x4e342e, 0x263238];
+const leggingMats = LEGGING_TONES.map(c => new THREE.MeshLambertMaterial({ color: c }));
+const pajamaMat = new THREE.MeshLambertMaterial({ color: 0xe8e4da });
+const HAIR_TONES = [0x191411, 0x2e2019, 0x453122];
+const hairMats = HAIR_TONES.map(c => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+
+/* friendly cartoon face, drawn once on a transparent canvas */
+const faceMat = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.lineCap = 'round';
+  g.fillStyle = 'rgba(243,116,104,0.38)'; // blush
+  for (const bx of [54, 202]) { g.beginPath(); g.ellipse(bx, 156, 17, 11, 0, 0, 7); g.fill(); }
+  for (const ex of [86, 170]) { // eyes: white, pupil, sparkle, lash line
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.ellipse(ex, 118, 26, 17, 0, 0, 7); g.fill();
+    g.fillStyle = '#232a31';
+    g.beginPath(); g.arc(ex, 120, 9, 0, 7); g.fill();
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.arc(ex + 3.5, 116, 3.2, 0, 7); g.fill();
+    g.strokeStyle = '#2b2118'; g.lineWidth = 5;
+    g.beginPath(); g.ellipse(ex, 116, 26, 17, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+  }
+  g.strokeStyle = '#33241a'; g.lineWidth = 9; // brows
+  g.beginPath(); g.moveTo(62, 84); g.quadraticCurveTo(86, 74, 110, 83); g.stroke();
+  g.beginPath(); g.moveTo(146, 83); g.quadraticCurveTo(170, 74, 194, 84); g.stroke();
+  g.strokeStyle = 'rgba(160,100,60,0.8)'; g.lineWidth = 5; // nose
+  g.beginPath(); g.moveTo(130, 128); g.quadraticCurveTo(124, 144, 133, 147); g.stroke();
+  g.strokeStyle = '#8a4b38'; g.lineWidth = 7; // smile
+  g.beginPath(); g.arc(128, 152, 30, Math.PI * 0.18, Math.PI * 0.82); g.stroke();
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.04 });
+})();
+
+/* hair styles as merged geometry: 0 short, 1 spiky, 2 side-part, 3 bun */
+function hairCapGeo() {
+  const s = new THREE.SphereGeometry(0.23, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  s.scale(1, 0.92, 1);
+  return s;
+}
+const hairGeos = [
+  mergePlain([
+    { geo: hairCapGeo(), y: 0.03, z: -0.012, rx: -0.10 },
+    { geo: BOX(0.40, 0.10, 0.13), y: 0.115, z: 0.155, rx: -0.22 }
+  ]),
+  mergePlain([
+    { geo: hairCapGeo(), y: 0.03, z: -0.012, rx: -0.10 },
+    { geo: BOX(0.40, 0.10, 0.13), y: 0.115, z: 0.155, rx: -0.22 },
+    { geo: new THREE.ConeGeometry(0.055, 0.15, 6), x: -0.09, y: 0.26, z: -0.01, rz: 0.28 },
+    { geo: new THREE.ConeGeometry(0.06, 0.17, 6), y: 0.28, z: 0.02 },
+    { geo: new THREE.ConeGeometry(0.055, 0.15, 6), x: 0.09, y: 0.26, z: -0.01, rz: -0.28 }
+  ]),
+  mergePlain([
+    { geo: hairCapGeo(), y: 0.03, z: -0.012, rx: -0.10 },
+    { geo: BOX(0.42, 0.10, 0.13), x: 0.045, y: 0.115, z: 0.15, rx: -0.22, rz: 0.16 },
+    { geo: BOX(0.10, 0.17, 0.21), x: -0.195, y: 0.02, z: 0.01 }
+  ]),
+  mergePlain([
+    { geo: hairCapGeo(), y: 0.03, z: -0.012, rx: -0.06 },
+    { geo: BOX(0.38, 0.09, 0.12), y: 0.115, z: 0.16, rx: -0.22 },
+    { geo: BOX(0.37, 0.36, 0.07), y: -0.05, z: -0.185 },
+    { geo: new THREE.SphereGeometry(0.095, 10, 8), y: 0.17, z: -0.175 }
+  ])
+];
+function accentHexFor(colorCss) {
+  const c = new THREE.Color(colorCss); c.offsetHSL(0.5, 0.05, 0.02);
+  return '#' + c.getHexString();
+}
+/* baseball cap (rare NPC variant), vertex-coloured per accent */
+function capGeoFor(accentHex) {
+  return cachedGeo('cap|' + accentHex, () => mergeVC([
+    { geo: new THREE.SphereGeometry(0.235, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), color: accentHex, y: 0.045 },
+    { geo: BOX(0.30, 0.03, 0.18), color: accentHex, y: 0.045, z: 0.26, rx: 0.10 }
+  ]));
+}
+/* torso + its details (hem, collar, pocket, belt) as ONE merged
+   vertex-coloured geometry per shirt tint — one draw call total */
+function torsoGeoFor(shirtHex, panjabi) {
+  return cachedGeo('tor|' + shirtHex + '|' + (panjabi ? 'p' : 'm'), () => {
+    if (panjabi) return mergeVC([
+      { geo: BOX(0.54, 0.84, 0.29), color: shirtHex, y: 0.14 },
+      { geo: BOX(0.36, 0.07, 0.30), color: 0xffffff, y: 0.545 },
+      { geo: BOX(0.055, 0.34, 0.02), color: 0xffffff, y: 0.36, z: 0.148 }
+    ]);
+    const dark = new THREE.Color(shirtHex); dark.offsetHSL(0, 0.02, -0.13);
+    return mergeVC([
+      { geo: BOX(0.52, 0.6, 0.28), color: shirtHex, y: 0.26 },
+      { geo: BOX(0.535, 0.09, 0.295), color: dark.getHex(), y: 0.0 },
+      { geo: BOX(0.36, 0.07, 0.30), color: dark.getHex(), y: 0.545 },
+      { geo: BOX(0.13, 0.14, 0.03), color: dark.getHex(), x: -0.12, y: 0.33, z: 0.148 },
+      { geo: BOX(0.535, 0.055, 0.295), color: 0x4e342e, y: 0.085 }
+    ]);
+  });
+}
+/* backpack + shoulder straps merged, per accent tint */
+function backpackGeo(accentHex) {
+  return cachedGeo('bp|' + accentHex, () => {
+    const dark = new THREE.Color(accentHex); dark.offsetHSL(0, 0, -0.12);
+    return mergeVC([
+      { geo: BOX(0.36, 0.44, 0.16), color: accentHex, y: 0.28, z: -0.225 },
+      { geo: BOX(0.24, 0.20, 0.06), color: dark.getHex(), y: 0.17, z: -0.325 },
+      { geo: BOX(0.14, 0.05, 0.06), color: dark.getHex(), y: 0.525, z: -0.225 },
+      { geo: BOX(0.07, 0.42, 0.025), color: accentHex, x: -0.13, y: 0.30, z: 0.148 },
+      { geo: BOX(0.07, 0.42, 0.025), color: accentHex, x: 0.13, y: 0.30, z: 0.148 }
+    ]);
+  });
+}
+/* female side bag + waist sash + diagonal strap, per accent tint */
+function sideBagGeo(accentHex) {
+  return cachedGeo('sb|' + accentHex, () => {
+    const dark = new THREE.Color(accentHex); dark.offsetHSL(0, 0, -0.12);
+    return mergeVC([
+      { geo: new THREE.CylinderGeometry(0.27, 0.315, 0.07, 14), color: accentHex, y: 0.30 },
+      { geo: BOX(0.055, 0.66, 0.02), color: dark.getHex(), y: 0.28, z: 0.235, rz: 0.62 },
+      { geo: BOX(0.21, 0.25, 0.09), color: accentHex, x: 0.31, y: -0.02, z: 0.02 },
+      { geo: BOX(0.21, 0.08, 0.095), color: dark.getHex(), x: 0.31, y: 0.075, z: 0.02 }
+    ]);
+  });
+}
+/* shin + shoe (dark upper, light sole) merged, per lower-body tint */
+function shinShoeGeo(lowerHex) {
+  return cachedGeo('ss|' + lowerHex, () => mergeVC([
+    { geo: BOX(0.13, 0.38, 0.15), color: lowerHex, y: -0.19 },
+    { geo: BOX(0.145, 0.09, 0.25), color: 0x37474f, y: -0.415, z: 0.03 },
+    { geo: BOX(0.155, 0.045, 0.28), color: 0xe9e4d8, y: -0.478, z: 0.035 }
+  ]));
+}
+
+/* kind: 'player' | 'npcM' | 'npcF' (dress + bun + side bag) | 'npcP' (panjabi) */
+function makeCharacter({ colorCss = '#888888', name = null, seed = '', kind = 'player' } = {}) {
+  const h = hashStr(seed || ((name || 'x') + '|' + colorCss));
+  const skinMatC = skinMats[h % 3];
+  const female = kind === 'npcF';
+  const panjabi = kind === 'npcP';
+  const shirtCol = new THREE.Color(colorCss);
+  if (panjabi) shirtCol.lerp(new THREE.Color(0xffffff), 0.55); // pastel panjabi
+  const bodyMat = new THREE.MeshLambertMaterial({ color: shirtCol, flatShading: true });
+  const lowerHex = female ? LEGGING_TONES[(h >> 3) % 3] : panjabi ? 0xe8e4da : PANTS_TONES[(h >> 3) % 4];
+  const lowerMat = female ? leggingMats[(h >> 3) % 3] : panjabi ? pajamaMat : pantsMats[(h >> 3) % 4];
+
+  const group = new THREE.Group();
+  const upper = new THREE.Group(); upper.position.y = 0.88; group.add(upper);
+
+  let torso;
+  if (female) { torso = new THREE.Mesh(chDressGeo, bodyMat); torso.position.y = 0.14; }
+  else { torso = new THREE.Mesh(torsoGeoFor(shirtCol.getHex(), panjabi), vcMat); } // details baked in
+  upper.add(torso);
+
+  const headG = new THREE.Group(); headG.position.y = 0.66; upper.add(headG);
+  const head = new THREE.Mesh(chHeadGeo, skinMatC); headG.add(head); // head + neck, one mesh
+  const face = new THREE.Mesh(chFaceGeo, faceMat); face.position.y = 0.10; headG.add(face);
+  let hairStyle;
+  if (female) hairStyle = 3;
+  else if (kind === 'player') hairStyle = (h >> 5) % 3;
+  else hairStyle = (h >> 5) % 4; // NPC males: 0-2 hair, 3 = cap
+  if (hairStyle === 3 && !female) {
+    const capM = new THREE.Mesh(capGeoFor(accentHexFor(colorCss)), vcMat);
+    capM.position.y = 0.10; headG.add(capM);
+  } else {
+    const hair = new THREE.Mesh(hairGeos[hairStyle], hairMats[(h >> 7) % 3]);
+    hair.position.y = 0.10; headG.add(hair);
+  }
+
+  function makeArm(side) {
+    const sh = new THREE.Group(); sh.position.set(0.315 * side, 0.50, 0);
+    sh.add(new THREE.Mesh(chUpperArmGeo, bodyMat)); // sleeve = shirt colour
+    const fore = new THREE.Group(); fore.position.y = -0.30; sh.add(fore);
+    fore.add(new THREE.Mesh(chForeGeo, skinMatC)); // forearm + hand = skin
+    sh.userData.fore = fore;
+    upper.add(sh);
+    return sh;
+  }
+  const armL = makeArm(-1), armR = makeArm(1);
+
+  const accent = accentHexFor(colorCss);
+  let packMesh = null;
+  if (female) { packMesh = new THREE.Mesh(sideBagGeo(accent), vcMat); upper.add(packMesh); }
+  else if (!panjabi && (kind === 'player' || (h >> 9) % 2 === 0)) {
+    packMesh = new THREE.Mesh(backpackGeo(accent), vcMat); upper.add(packMesh);
+  }
+
+  function makeLeg(side) {
+    const hip = new THREE.Group(); hip.position.set(0.11 * side, 0.90, 0);
+    hip.add(new THREE.Mesh(chThighGeo, lowerMat));
+    const shin = new THREE.Group(); shin.position.y = -0.40; hip.add(shin);
+    shin.add(new THREE.Mesh(shinShoeGeo(lowerHex), vcMat));
+    hip.userData.shin = shin;
+    group.add(hip);
+    return hip;
+  }
+  const legL = makeLeg(-1), legR = makeLeg(1);
+
+  const blob = new THREE.Mesh(chShadowGeo, chShadowMat);
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; group.add(blob);
+
+  group.userData.bodyMat = bodyMat;
+  group.userData.upper = upper;
+  group.userData.armL = armL; group.userData.armR = armR;
+  group.userData.legL = legL; group.userData.legR = legR;
+  group.userData.walkPhase = (h % 628) / 100;
+  group.userData.swingAmt = 0;
+  group.userData.bobSeed = (h % 600) / 100;
+  if (packMesh) {
+    group.userData.packMesh = packMesh;
+    group.userData.setAccent = css => { packMesh.geometry = backpackGeo(accentHexFor(css)); };
+  }
+  if (kind === 'player') { // shirt colour is baked into the torso geometry — swap it on recolour
+    group.userData.setShirt = css => { torso.geometry = torsoGeoFor(new THREE.Color(css).getHex(), false); };
+  }
+  if (name) {
+    group.add(makeNameSprite(name, '#ffffff'));
+    const bubble = makeBubbleSprite(); group.add(bubble);
+    const emote = makeEmoteSprite(); group.add(emote);
+    group.userData.bubble = bubble;
+    group.userData.emote = emote;
+  }
+  return group;
+}
+function makeAvatar(colorCss, name) {
+  return makeCharacter({ colorCss, name, seed: (name || '') + '|' + colorCss, kind: 'player' });
+}
+
+/* Procedural animation for the two-segment body: thighs swing, knees
+   bend on the swing-through, elbows stay softly bent, the torso leans
+   into motion and breathes at idle. Riding = seated pose, hands
+   forward to the handlebar. All rotations ease toward their targets
+   so mounting / stopping never pops. */
+function animateAvatar(group, speedNorm, dt, ridingNow, now) {
+  const u = group.userData;
+  if (!u.armL) return;
+  const target = ridingNow ? 0 : THREE.MathUtils.clamp(speedNorm, 0, 1);
+  u.swingAmt += (target - u.swingAmt) * Math.min(1, dt * 9);
+  if (!ridingNow) u.walkPhase += dt * (2.2 + speedNorm * 7.5);
+  const s = Math.sin(u.walkPhase), amt = u.swingAmt;
+  let t;
+  if (ridingNow) {
+    t = { legL: -1.22, legR: -1.22, shinL: 1.28, shinR: 1.28, armL: -0.55, armR: -0.55, foreL: -0.32, foreR: -0.32, lean: 0.17 };
+  } else {
+    const p = u.walkPhase;
+    t = {
+      legL: s * 0.62 * amt, legR: -s * 0.62 * amt,
+      shinL: 0.05 + amt * 0.95 * Math.max(0, -Math.cos(p)),
+      shinR: 0.05 + amt * 0.95 * Math.max(0, Math.cos(p)),
+      armL: -s * 0.52 * amt, armR: s * 0.52 * amt,
+      foreL: -(0.16 + amt * 0.38 * (0.5 + 0.5 * Math.sin(p + 0.8))),
+      foreR: -(0.16 + amt * 0.38 * (0.5 + 0.5 * Math.sin(p + Math.PI + 0.8))),
+      lean: 0.10 * amt
+    };
+  }
+  const f = Math.min(1, dt * 11), fl = Math.min(1, dt * 6);
+  const ez = (o, v) => { o.rotation.x += (v - o.rotation.x) * f; };
+  ez(u.legL, t.legL); ez(u.legR, t.legR);
+  ez(u.legL.userData.shin, t.shinL); ez(u.legR.userData.shin, t.shinR);
+  ez(u.armL, t.armL); ez(u.armR, t.armR);
+  ez(u.armL.userData.fore, t.foreL); ez(u.armR.userData.fore, t.foreR);
+  u.upper.rotation.x += (t.lean - u.upper.rotation.x) * fl;
+  const bob = amt > 0.04
+    ? Math.abs(Math.cos(u.walkPhase)) * 0.032 * amt
+    : Math.sin(now * 0.0021 + u.bobSeed) * 0.010; // idle breathing
+  u.upper.position.y = 0.88 + bob;
+  u.upper.scale.y = 1 + Math.sin(now * 0.0021 + u.bobSeed) * 0.008 * (1 - amt);
+}
+
+/* ================================================================
+   NPC PEDESTRIANS — local ambience walkers on fixed paths
+   ================================================================ */
+/* NPCs use the same detailed character builder as players (v4.3) —
+   kind rotates male / female (dress + bun + side bag) / panjabi. */
 const PARK_LOOP = [[-18, -18], [18, -18], [18, 18], [-18, 18]];
 const SIDE_LOOP = [[-33.5, -33.5], [33.5, -33.5], [33.5, 33.5], [-33.5, 33.5]];
 const npcs = [];
-function addNPC(pts, startSeg, speed, color, pingpong = false) {
-  const g = makePedestrian(color);
+function addNPC(pts, startSeg, speed, color, pingpong = false, kind = 'npcM') {
+  const g = makeCharacter({
+    colorCss: '#' + new THREE.Color(color).getHexString(),
+    seed: 'npc|' + color + '|' + pts[0][0] + ',' + pts[0][1] + '|' + startSeg,
+    kind
+  });
   const p = pts[startSeg];
   g.position.set(p[0], 0.3, p[1]);
   const bubble = makeBubbleSprite();
@@ -1616,11 +1953,11 @@ function addNPC(pts, startSeg, speed, color, pingpong = false) {
   scene.add(g);
   npcs.push({ g, bubble, pts, i: (startSeg + 1) % pts.length, speed, phase: rand(0, 6), pingpong, dir: 1, talkAt: rand(1500, 9000) });
 }
-addNPC(PARK_LOOP, 0, 1.7, 0xd35400); addNPC(PARK_LOOP, 1, 2.0, 0x2471a3); addNPC(PARK_LOOP, 2, 1.5, 0x7d3c98);
-addNPC([...PARK_LOOP].reverse(), 1, 1.8, 0x1e8449);
-addNPC(SIDE_LOOP, 0, 2.1, 0xb7950b); addNPC(SIDE_LOOP, 1, 1.6, 0x884ea0); addNPC(SIDE_LOOP, 3, 1.9, 0xba4a00);
-addNPC([[-18, 5], [18, 5]], 0, 1.7, 0x117a65, true);
-addNPC([[5, -18], [5, 18]], 0, 2.2, 0x922b21, true);
+addNPC(PARK_LOOP, 0, 1.7, 0xd35400, false, 'npcM'); addNPC(PARK_LOOP, 1, 2.0, 0x2471a3, false, 'npcF'); addNPC(PARK_LOOP, 2, 1.5, 0x7d3c98, false, 'npcP');
+addNPC([...PARK_LOOP].reverse(), 1, 1.8, 0x1e8449, false, 'npcM');
+addNPC(SIDE_LOOP, 0, 2.1, 0xb7950b, false, 'npcF'); addNPC(SIDE_LOOP, 1, 1.6, 0x884ea0, false, 'npcM'); addNPC(SIDE_LOOP, 3, 1.9, 0xba4a00, false, 'npcP');
+addNPC([[-18, 5], [18, 5]], 0, 1.7, 0x117a65, true, 'npcF');
+addNPC([[5, -18], [5, 18]], 0, 2.2, 0x922b21, true, 'npcM');
 
 function updateNPCs(dt) {
   const now = performance.now();
@@ -1639,7 +1976,7 @@ function updateNPCs(dt) {
     n.g.rotation.y = lerpAngle(n.g.rotation.y, want, Math.min(1, dt * 4));
     p.x += Math.sin(n.g.rotation.y) * n.speed * dt;
     p.z += Math.cos(n.g.rotation.y) * n.speed * dt;
-    n.g.children[0].position.y = 0.85 + Math.abs(Math.sin(now * 0.009 + n.phase)) * 0.055; // walk bob
+    animateAvatar(n.g, Math.min(1, n.speed / 5.5), dt, false, now); // full two-segment walk cycle (v4.3)
     // chatter: nearby NPCs crack a Bangla one-liner now and then (local only)
     if (n.bubble.visible && now > n.bubble.userData.hideAt) n.bubble.visible = false;
     if (started && now > n.talkAt && now > nextNpcTalkAt) {
@@ -1656,14 +1993,8 @@ function updateNPCs(dt) {
 /* ================================================================
    AVATARS — low-poly character + name sprite + speech bubble
    ================================================================ */
-const skinMat = new THREE.MeshLambertMaterial({ color: 0xf2c79b, flatShading: true });
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1c2733 });
-const bodyGeo = new THREE.CapsuleGeometry(0.34, 0.62, 4, 10);
-const headGeo = new THREE.SphereGeometry(0.27, 14, 12);
-const eyeGeo = new THREE.SphereGeometry(0.035, 6, 6);
-const shadowGeo = new THREE.CircleGeometry(0.5, 16);
-const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
-
+/* Character models live in the CHARACTERS (v4.3) block above —
+   this section keeps the name / bubble / emote sprites they wear. */
 function makeNameSprite(name, colorCss) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const g = c.getContext('2d');
@@ -1675,7 +2006,7 @@ function makeNameSprite(name, colorCss) {
   g.fillText(name, 128, 32);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.scale.set(2.3, 0.58, 1); sp.position.y = 2.15; sp.renderOrder = 20;
+  sp.scale.set(2.3, 0.58, 1); sp.position.y = 2.05; sp.renderOrder = 20;
   return sp;
 }
 
@@ -1751,68 +2082,8 @@ function updateAvatarFx(now) {
   for (const r of remotes.values()) handle(r.group);
 }
 
-const pantsMat = new THREE.MeshLambertMaterial({ color: 0x455a64 });
-const armGeo = new THREE.BoxGeometry(0.15, 0.58, 0.17); armGeo.translate(0, -0.24, 0); // pivot at the shoulder
-const legGeo = new THREE.BoxGeometry(0.17, 0.62, 0.19); legGeo.translate(0, -0.28, 0); // pivot at the hip
-
-function makeAvatar(colorCss, name) {
-  const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(colorCss), flatShading: true });
-  const body = new THREE.Mesh(bodyGeo, bodyMat); body.position.y = 0.85; group.add(body);
-  const head = new THREE.Mesh(headGeo, skinMat); head.position.y = 1.72; group.add(head);
-  for (const ex of [-0.1, 0.1]) {
-    const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.position.set(ex, 1.76, 0.24); group.add(eye);
-  }
-  // cap in a contrasting (hue-rotated) color
-  const capCol = new THREE.Color(colorCss); capCol.offsetHSL(0.5, 0.05, 0.02);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.285, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.4),
-    new THREE.MeshLambertMaterial({ color: capCol }));
-  cap.position.y = 1.78; group.add(cap);
-  // limbs for the procedural walk cycle (see animateAvatar)
-  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.47, 1.30, 0); group.add(armL);
-  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set(0.47, 1.30, 0); group.add(armR);
-  const legL = new THREE.Mesh(legGeo, pantsMat); legL.position.set(-0.17, 0.60, 0); group.add(legL);
-  const legR = new THREE.Mesh(legGeo, pantsMat); legR.position.set(0.17, 0.60, 0); group.add(legR);
-  group.add(makeNameSprite(name, '#ffffff'));
-  const bubble = makeBubbleSprite(); group.add(bubble);
-  const emote = makeEmoteSprite(); group.add(emote);
-  const blob = new THREE.Mesh(shadowGeo, shadowMat);
-  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; group.add(blob);
-  group.userData.bubble = bubble;
-  group.userData.emote = emote;
-  group.userData.bodyMat = bodyMat;
-  group.userData.armL = armL; group.userData.armR = armR;
-  group.userData.legL = legL; group.userData.legR = legR;
-  group.userData.walkPhase = rand(0, 6); group.userData.swingAmt = 0;
-  group.userData.bobSeed = rand(0, 6);
-  return group;
-}
-
-/* Procedural walk cycle: limb swing phase is driven by actual speed
-   (speedNorm 0..1). While riding, legs bend forward onto the pedals and
-   arms reach for the handlebar. Also owns the body bob (idle breathing +
-   walk bounce) for every avatar. */
-function animateAvatar(group, speedNorm, dt, ridingNow, now) {
-  const u = group.userData;
-  if (!u.armL) return;
-  const target = ridingNow ? 0 : THREE.MathUtils.clamp(speedNorm, 0, 1);
-  u.swingAmt += (target - u.swingAmt) * Math.min(1, dt * 9);
-  u.walkPhase += dt * (2.2 + speedNorm * 7.5) * (ridingNow ? 0 : 1);
-  const s = Math.sin(u.walkPhase), amt = u.swingAmt;
-  if (ridingNow) {
-    u.legL.rotation.x = -1.12; u.legR.rotation.x = -1.12;
-    u.armL.rotation.x = -0.55; u.armR.rotation.x = -0.55;
-  } else {
-    u.legL.rotation.x = s * 0.68 * amt;
-    u.legR.rotation.x = -s * 0.68 * amt;
-    u.armL.rotation.x = -s * 0.52 * amt;
-    u.armR.rotation.x = s * 0.52 * amt;
-  }
-  const body = group.children[0];
-  body.position.y = 0.85 + (amt > 0.04
-    ? Math.abs(Math.cos(u.walkPhase)) * 0.045 * amt
-    : Math.sin(now * 0.0021 + u.bobSeed) * 0.012); // idle breathing
-}
+/* makeAvatar + animateAvatar are defined in the CHARACTERS (v4.3)
+   block above — one detailed builder for player, remotes and NPCs. */
 
 /* ================================================================
    PLAYER STATE + CONTROLS
@@ -3014,6 +3285,8 @@ for (const c of PALETTE.slice(0, 6)) {
     localStorage.setItem('dw-color', c);
     swatchBox.querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
     if (myAvatar.userData.bodyMat) myAvatar.userData.bodyMat.color.set(c);
+    if (myAvatar.userData.setAccent) myAvatar.userData.setAccent(c); // backpack follows the shirt (v4.3)
+    if (myAvatar.userData.setShirt) myAvatar.userData.setShirt(c); // torso tint is baked geometry (v4.3)
     if (myRick.group && myRick.group.userData.bodyMat) myRick.group.userData.bodyMat.color.set(c);
   });
   swatchBox.appendChild(b);
@@ -3209,6 +3482,7 @@ document.getElementById('helpClose').addEventListener('click', () => helpOverlay
 /* Test hooks (v4): lets automated checks drive/observe the game. */
 window.__dw = {
   renderer, scene, camera, player, playerVel, coins, wheelSpecs, traffic,
+  myAvatar, npcs, remotes,
   get worldHalf() { return WORLD_HALF; },
   get started() { return started; },
   get connected() { return connected; },
