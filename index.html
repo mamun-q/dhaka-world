@@ -124,6 +124,18 @@
     border:2px solid rgba(255,255,255,.35); background:rgba(8,20,32,.55); font-size:20px;
     cursor:pointer; touch-action:none; line-height:1; }
   #emoteBar button:active { transform:scale(.9); }
+  /* ---------- v4.4: meme voice panel (Bangla meme lines, TTS) ---------- */
+  #memePanel { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(128px + env(safe-area-inset-bottom)); z-index:9;
+    width:min(94vw, 580px); background:rgba(8,20,32,.9); border-radius:16px; padding:8px; display:none;
+    box-shadow:0 6px 20px rgba(0,0,0,.45); }
+  #memePanel.open { display:block; }
+  body:not(.playing) #memePanel { display:none; }
+  .memeRow { display:flex; gap:6px; overflow-x:auto; flex-wrap:nowrap; padding:2px 0; scrollbar-width:none; }
+  .memeRow::-webkit-scrollbar { display:none; }
+  .memeChip { flex:0 0 auto; min-height:44px; border:2px solid rgba(255,255,255,.25); border-radius:22px;
+    background:rgba(255,255,255,.12); color:#fff; font-family:inherit; font-size:14.5px; font-weight:700;
+    padding:8px 14px; cursor:pointer; touch-action:none; white-space:nowrap; line-height:1.2; }
+  .memeChip:active { transform:scale(.94); background:#ffb703; color:#402e00; }
   #rideBtn { position:fixed; right:16px; bottom:166px; z-index:6; min-width:96px; min-height:56px; border:none; border-radius:24px;
     padding:11px 16px; font-size:15px; font-weight:700; font-family:inherit; background:#2a9d5c; color:#fff;
     cursor:pointer; touch-action:none; display:none; box-shadow:0 3px 10px rgba(0,0,0,.35); }
@@ -201,6 +213,7 @@
     #chatPanel .msg { font-size:12.5px; padding:3px 7px; }
     #emoteBar { bottom:calc(76px + env(safe-area-inset-bottom)); gap:4px; }
     #emoteBar button { width:52px; height:52px; font-size:19px; }
+    #memePanel { bottom:calc(136px + env(safe-area-inset-bottom)); }
     #toast { bottom:calc(146px + env(safe-area-inset-bottom)); }
     #zoneToast { top:calc(46px + env(safe-area-inset-top)); font-size:14px; padding:5px 14px; }
     #playerList { top:calc(46px + env(safe-area-inset-top)); }
@@ -241,6 +254,7 @@
   <button id="shareBtn" class="pill accent">📣 বন্ধুদের ডাকো</button>
   <button id="callRickBtn" class="pill">🛺 রিকশা ডাকো</button>
   <button id="duskBtn" class="pill">🌇 সন্ধ্যা</button>
+  <button id="memeBtn" class="pill">😂 মিম</button>
 </div>
 
 <!-- Minimap -->
@@ -255,6 +269,7 @@
   <button data-emote="🎉" title="উৎসব">🎉</button>
   <button data-emote="😮" title="অবাক">😮</button>
 </div>
+<div id="memePanel"><div class="memeRow" id="memeRow1"></div><div class="memeRow" id="memeRow2"></div></div>
 <div id="chatBar">
   <input id="chatInput" type="text" maxlength="200" placeholder="কিছু লিখো..." autocomplete="off">
   <button id="chatSend">পাঠাও</button>
@@ -323,13 +338,14 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   ঢাকা ওয়ার্ল্ড (Dhaka World) v4.1 — smaller, denser map (120x120),
-   graphics-first: detailed facades, textured ground, juice particles
+   ঢাকা ওয়ার্ল্ড (Dhaka World) v4.4 — v4.1's smaller, denser map (120x120),
+   graphics-first world + v4.3 detailed characters + v4.4 meme voices
    - Three.js (vendored) for the 3D world
    - Supabase Realtime (MeetBook project) for multiplayer + chat
    - Channel: 'dhaka-world-main' — Presence = roster,
      Broadcast 'pos' = positions + rickshaw state, 'chat' = chat,
-     'emote' = emotes, 'bell' = rickshaw bells
+     'emote' = emotes, 'bell' = rickshaw bells,
+     'meme' = Bangladeshi meme voice lines (index into MEME_LINES)
    - Traffic + NPC pedestrians are local ambience (not networked).
    - No database, no auth: guests only.
    ================================================================ */
@@ -1982,7 +1998,13 @@ function updateNPCs(dt) {
     if (started && now > n.talkAt && now > nextNpcTalkAt) {
       const dx = player.pos.x - p.x, dz = player.pos.z - p.z;
       if (dx * dx + dz * dz < 6.25) { // within 2.5 m
-        showBubble(n.bubble, NPC_LINES[npcLineIdx++ % NPC_LINES.length]);
+        if (Math.random() < 0.4) { // v4.4: 40% of the time the NPC drops a cinema meme line instead
+          const entry = MEME_LINES[(Math.random() * MEME_LINES.length) | 0];
+          showBubble(n.bubble, entry[0], 2500);
+          if (Math.hypot(dx, dz) < 12) speakBn(entry[0], 0.5, entry[1]); // softly; speakBn gates on the sound toggle
+        } else {
+          showBubble(n.bubble, NPC_LINES[npcLineIdx++ % NPC_LINES.length]);
+        }
         n.talkAt = now + 20000;
         nextNpcTalkAt = now + 3500;
       }
@@ -2019,7 +2041,7 @@ function makeBubbleSprite() {
   sp.userData = { canvas: c, tex, hideAt: 0 };
   return sp;
 }
-function showBubble(sp, text) {
+function showBubble(sp, text, durMs = 4000) {
   const { canvas, tex } = sp.userData;
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
@@ -2042,7 +2064,7 @@ function showBubble(sp, text) {
   lines.slice(0, 2).forEach((ln, i) => g.fillText(ln, 160, lines.length === 1 ? 43 : 27 + i * 32));
   tex.needsUpdate = true;
   sp.visible = true;
-  sp.userData.hideAt = performance.now() + 4000;
+  sp.userData.hideAt = performance.now() + durMs;
 }
 
 function makeEmoteSprite() {
@@ -2370,6 +2392,37 @@ function playBell(vol = 0.25) {
   strike(1568, 0.17, vol * 0.8); strike(2093, 0.24, vol * 0.5);
 }
 
+/* ---- Bangla TTS for meme lines (v4.4) — the phone's own voice via
+   speechSynthesis, no audio files. Gated by the same sound toggle as
+   every other sound: no voice unless the player's sound is ON.
+   Bubbles are visual and always show, even when TTS is unavailable. */
+let bnVoice = null;
+function pickBnVoice() {
+  try {
+    const vs = speechSynthesis.getVoices();
+    bnVoice = vs.find(v => v.lang && v.lang.toLowerCase().startsWith('bn')) || null;
+  } catch (e) { bnVoice = null; }
+}
+if ('speechSynthesis' in window) {
+  pickBnVoice(); // voices may not be loaded yet — also listen for the async event
+  try { speechSynthesis.addEventListener('voiceschanged', pickBnVoice); }
+  catch (e) { try { speechSynthesis.onvoiceschanged = pickBnVoice; } catch (e2) { /* no TTS */ } }
+}
+function speakBn(text, vol, pitch = 1.1) {
+  if (!soundOn) return; // sound toggle semantics: silent unless ON
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel(); // never let utterances pile up
+    const u = new SpeechSynthesisUtterance(text);
+    if (bnVoice) u.voice = bnVoice;
+    u.lang = 'bn-BD';
+    u.pitch = pitch;                    // per-line dramatic pitch from MEME_LINES
+    u.rate = pitch < 1 ? 0.98 : 1.05;   // deep cinema tones get a slower, heavier delivery
+    if (vol !== undefined) u.volume = vol;
+    speechSynthesis.speak(u);
+  } catch (e) { /* TTS failure must never break the game */ }
+}
+
 function updatePlayer(dt) {
   // input direction (camera-relative)
   let ix = joy.x, iy = joy.y;
@@ -2672,6 +2725,38 @@ function updateMissionTick(dt, now) {
   }
 }
 
+/* ---- Bangladeshi meme voice lines (v4.4) — famous-style Bangla CINEMA
+   funny dialogues (harmless, no profanity), each as [text, ttsPitch] so
+   the phone's TTS delivers it dramatically: deep villain tones for the
+   low pitches, squeaky panic for the high ones. Broadcast by INDEX so
+   the wire stays tiny; every client renders + speaks its own copy. ---- */
+const MEME_LINES = [
+  ['খেলা হবে!', 1.1],
+  ['আমারে খাইছে!', 1.2],
+  ['তুমি জানো আমি কে?', 0.8],
+  ['কী বললি তুই?!', 0.85],
+  ['একদম চুপ!', 0.8],
+  ['তোর খবর আছে!', 0.85],
+  ['আমি এসে গেছি!', 0.9],
+  ['ভয় পাইছ তুই?', 1.15],
+  ['হা হা হা! কী সাহস!', 0.8],
+  ['টাকা কই? টাকা দে!', 0.9],
+  ['ও মা গো!', 1.25],
+  ['ধুর ছাই!', 1.1],
+  ['তুই আমারে চিনস না!', 0.85],
+  ['খবরদার! এক পা-ও আগাবি না!', 0.8],
+  ['মাথা গরম করিস না!', 1.0],
+  ['আমি রাগলে কিন্তু ভয়ংকর!', 0.85],
+  ['কে রে তুই?!', 1.1],
+  ['সর্বনাশ হয়ে গেছে!', 1.2],
+  ['এ কী কাণ্ড!', 1.15],
+  ['ভাই, মাফ করে দেন!', 1.3],
+  ['আমি সম্পূর্ণ নির্দোষ!', 1.1],
+  ['বাপেরও বাপ আছে!', 0.8],
+  ['আমার নাম শুনলেই সবাই কাঁপে!', 0.85],
+  ['আমি আর পারছি না!', 1.25]
+];
+
 /* ---- NPC chatter ---- */
 const NPC_LINES = [
   'চা খাবেন? ☕', 'রিকশা লাগবে?', 'আজকে গরম বেশি!', 'ফুচকা মামার ফুচকা সেরা!',
@@ -2762,6 +2847,18 @@ function buildChannel() {
     if (!payload || !payload.emoji) return;
     const target = payload.from === myId ? myAvatar : (remotes.get(payload.from)?.group);
     if (target) showEmote(target, payload.emoji);
+  });
+
+  channel.on('broadcast', { event: 'meme' }, ({ payload }) => {
+    if (!payload || payload.from === myId) return;
+    const entry = MEME_LINES[payload.i];
+    if (!entry) return;
+    const r = remotes.get(payload.from);
+    if (!r) return;
+    // one active bubble per avatar — the meme simply replaces it, like chat
+    showBubble(r.group.userData.bubble, entry[0], 2500);
+    // voice only within ~30 m (same range as the bell); speakBn gates on my sound toggle
+    if (r.group.position.distanceTo(player.pos) < 30) speakBn(entry[0], undefined, entry[1]);
   });
 
   channel.on('broadcast', { event: 'bell' }, ({ payload }) => {
@@ -3384,6 +3481,33 @@ document.querySelectorAll('#emoteBar button').forEach(btn => {
     if (connected && channel) channel.send({ type: 'broadcast', event: 'emote', payload: { from: myId, emoji } });
   });
 });
+
+/* --- meme voice panel (v4.4) --- */
+const memePanelEl = document.getElementById('memePanel');
+MEME_LINES.forEach((line, i) => {
+  const chip = document.createElement('button');
+  chip.className = 'memeChip';
+  chip.textContent = line[0];
+  chip.addEventListener('click', () => sendMeme(i));
+  document.getElementById(i < 12 ? 'memeRow1' : 'memeRow2').appendChild(chip);
+});
+document.getElementById('memeBtn').addEventListener('click', () => {
+  memePanelEl.classList.toggle('open');
+});
+let lastMeme = 0;
+function sendMeme(i) {
+  if (!started) return;
+  const now = performance.now();
+  if (now - lastMeme < 1500) return; // 1 meme per 1.5 s
+  const entry = MEME_LINES[i];
+  if (!entry) return;
+  const text = entry[0];
+  lastMeme = now;
+  showBubble(myAvatar.userData.bubble, text, 2500);
+  speakBn(text, undefined, entry[1]); // speaks only if my sound toggle is ON
+  if (connected && channel) channel.send({ type: 'broadcast', event: 'meme', payload: { from: myId, i } });
+  memePanelEl.classList.remove('open');
+}
 
 /* --- player list panel --- */
 const playerListEl = document.getElementById('playerList');

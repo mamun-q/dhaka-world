@@ -210,6 +210,17 @@ attacks all four:
   short landscape screens.
 - **Emotes:** 👋 😂 ❤️ 🎉 😮 above the chat bar pop big over your avatar
   for ~2.5 s, for you and for everyone who can see you.
+- **Meme voices (v4.4):** the "😂 মিম" pill opens a panel of 24 famous-style
+  Bangla **cinema** funny dialogues ("খেলা হবে!", "তুমি জানো আমি কে?",
+  "টাকা কই? টাকা দে!" …). Each line carries its own TTS pitch — deep
+  villain tones (0.8) for the threats, squeaky panic (1.25) for "ও মা গো!" —
+  and the deep ones are spoken a touch slower (rate 0.98). Tapping one pops
+  it in a speech bubble over your avatar and speaks it with the phone's own
+  Bangla TTS (`speechSynthesis`, no audio files) — and everyone within
+  ~30 m sees the bubble and hears it too, each gated by their own sound
+  toggle. NPCs also drop a meme line 40% of the time instead of a regular
+  one-liner. Real voice output needs a Bangla TTS voice on the device;
+  without one the bubbles still work.
 - **Minimap:** top-right schematic of roads + park; you are the white dot
   with a facing tick, other players are colored dots, rickshaws are
   squares, and an active delivery destination is a gold dot. Tap it to
@@ -241,6 +252,7 @@ attacks all four:
 | `chat`  | `{id, name, text, ts}` | Chat panel (last 8) + 4-second speech bubble over the sender. Rendered with `textContent` (XSS-safe), 200-char cap, 1 msg/sec per client, duplicates suppressed by `id:ts`. |
 | `emote` | `{from, emoji}` | Big emoji pops over the sender's avatar for ~2.5 s. |
 | `bell`  | `{from}` | Receivers play a soft bell only if the sender is within ~30 m **and** their sound toggle is on. |
+| `meme`  | `{from, i}` | `i` = index into the shared `MEME_LINES` array (24 Bangla cinema meme dialogues, each stored as `[text, ttsPitch]`). Receivers show the line in a ~2.5 s bubble over the sender and speak it via Bangla TTS at that line's pitch only if the sender is within ~30 m **and** their sound toggle is on. Sender rate limit: 1 per 1.5 s. |
 
 - **Controls:** mobile-first — left thumb anywhere = floating joystick,
   camera auto-follows (right-side drag orbits manually), "লাফ" button to
